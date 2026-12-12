@@ -111,4 +111,4 @@ jobs:
           } else {
             gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --generate-notes
           }
-          $global:LASTEXITCODE = 0
+          if ($LASTEXITCODE -ne 0) { throw "Release-Upload fehlgeschlagen" }
