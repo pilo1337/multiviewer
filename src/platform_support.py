@@ -21,6 +21,15 @@ import uuid
 
 IS_WINDOWS = sys.platform.startswith("win")
 
+# Packed as a Windows program (PyInstaller): no Python installation on the client.
+#   APP_DIR: folder of rpi-multiviewer.exe (data, logs, mpv\ live next to it)
+#   RES_DIR: bundled read-only files (web\), inside _internal\
+# Run from source: both are the project folder.
+FROZEN = bool(getattr(sys, "frozen", False))
+APP_DIR = os.path.dirname(os.path.abspath(sys.executable)) if FROZEN \
+    else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES_DIR = getattr(sys, "_MEIPASS", APP_DIR)
+
 PLATFORM_DEFAULTS = {"vo": "gpu", "hwdec": "auto-safe"} if IS_WINDOWS else {}
 
 
@@ -41,9 +50,8 @@ def mpv_executable(settings=None):
         return _mpv_cache
     found = shutil.which("mpv")
     if not found and IS_WINDOWS:
-        project = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         patterns = [
-            os.path.join(project, "mpv", "mpv.exe"),
+            os.path.join(APP_DIR, "mpv", "mpv.exe"),
             os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "*", "mpv.exe"),
             os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "*", "mpv.exe"),
             os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "*", "mpv.exe"),

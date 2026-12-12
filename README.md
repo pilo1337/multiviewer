@@ -43,48 +43,52 @@ Danach `http://<pi-ip>:5000` öffnen. Der Bildschirm bleibt schwarz, bis eine Ka
 
 ### Windows
 
-Läuft auch unter Windows 10/11, z. B. auf einem Mini-PC oder Laptop mit zweitem Monitor. Jede Kachel ist ein randloses
-mpv-Fenster. Der Multiviewer belegt den gewählten Monitor komplett und liegt über allen anderen Fenstern.
+Läuft unter Windows 10/11, z. B. auf einem All-in-One-PC. Jede Kachel ist ein randloses mpv-Fenster. Der Multiviewer
+belegt den gewählten Monitor komplett und liegt über allen anderen Fenstern.
 
-**Einzeiler** (PowerShell, kein Admin nötig):
+Es wird **kein Python** installiert: Das Paket enthält `rpi-multiviewer.exe` (Python eingebaut, mit PyInstaller gepackt),
+mpv und die Web-UI. GitHub Actions baut es bei jeder Änderung an `src/`, `web/` oder `windows/`
+(Actions → „Windows-Paket“ → Artefakt). Bei einem Tag `v*` entsteht zusätzlich ein Release mit der ZIP-Datei.
 
-```powershell
-irm https://raw.githubusercontent.com/pilo1337/rpi-multiviewer/main/install-windows.ps1 | iex
-```
-
-**Oder manuell:** Repo als ZIP herunterladen ([main.zip](https://github.com/pilo1337/rpi-multiviewer/archive/refs/heads/main.zip)),
-entpacken, dann im Ordner:
+**Einrichten oder aktualisieren** (Paket entpacken, PowerShell als Administrator):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install-windows.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Der Installer
-- installiert bei Bedarf Python 3.12 und mpv (`shinchiro.mpv`) per winget,
-- legt eine eigene Python-Umgebung (`.venv`) an,
-- gibt Port 5000 in der Firewall frei (nur mit Admin-Rechten, sonst fragt Windows beim ersten Start),
-- legt eine Verknüpfung im Autostart-Ordner an (startet ohne Konsolenfenster bei der Anmeldung),
-- startet den Multiviewer und öffnet `http://localhost:5000`.
+Das Skript
+- kopiert das Programm nach `C:\rpi-multiviewer` (`-Ziel`). Beim Aktualisieren bleiben `config\` (Zustand, Presets),
+  `data\` (Videos) und `logs\` erhalten,
+- gibt Port 5000 in der Firewall frei (`-Port`, Domäne und privat),
+- legt eine geplante Aufgabe an, die den Multiviewer bei der Anmeldung des Benutzers startet und nach einem Absturz
+  neu startet (`-Benutzer`, Standard: der angemeldete Benutzer),
+- startet ihn sofort, wenn dieser Benutzer angemeldet ist.
 
-Optionen: `-NoAutostart`, `-NoFirewall`, `-Port 8080`. Beim Einzeiler landet alles in `%LOCALAPPDATA%\rpi-web-multiviewer`.
-Ein erneuter Aufruf aktualisiert die Installation. Videos, Presets und Zustand bleiben dabei erhalten.
+Bewusst kein Windows-Dienst: Dienste laufen ohne Bildschirm und können keine Fenster anzeigen. Der PC braucht also
+eine angemeldete Sitzung. Für Anzeige-PCs die automatische Anmeldung einrichten (z. B. Sysinternals *Autologon*).
+`install.ps1 -Entfernen` nimmt Autostart und Firewall-Regel wieder heraus, der Ordner bleibt.
 
 | | |
 |---|---|
 | Monitor wählen | Dropdown **Monitor** oben im Dashboard. Die Auflösung wird automatisch übernommen |
-| Starten mit Konsole (Fehlersuche) | `start-multiviewer.bat` |
-| Stoppen | `stop-multiviewer.bat` (alle Kachel-Fenster schließen mit) |
-| Logs | `logs\app.log` |
-| mpv liegt woanders | `POST /api/settings {"mpv_path": "D:\\Tools\\mpv\\mpv.exe"}` oder `mpv.exe` nach `mpv\` im Projektordner legen |
+| Starten / Stoppen | `starten.bat` / `stoppen.bat` im Programmordner (die Kachel-Fenster schließen mit) |
+| Log | `logs\app.log`, live mit `log-anzeigen.bat` |
+| Version | `version.txt` |
+| anderes mpv | `POST /api/settings {"mpv_path": "D:\\Tools\\mpv\\mpv.exe"}`, sonst wird `mpv\mpv.exe` im Programmordner genutzt |
 
 Unterschiede zum Pi:
 - Video-Ausgabe ist `vo=gpu`, Hardware-Dekodierung `auto-safe` (D3D11). Unter **Performance** lassen sich `d3d11va` und `nvdec` wählen.
 - Kachel-Fenster werden über die Win32-API positioniert, die Windows-Anzeigeskalierung (125 %/150 %) wird berücksichtigt.
 - Beendet sich der Server (auch per Absturz), schließen alle mpv-Fenster automatisch mit (Job Object). Übrig gebliebene Kachel-Fenster
   eines alten Laufs werden beim Start aufgeräumt.
-- Systemanzeige: CPU und RAM über `psutil`, keine Temperatur bzw. Drosselungsanzeige.
+- Systemanzeige: CPU und RAM, keine Temperatur bzw. Drosselungsanzeige.
 - Windows-Benachrichtigungen, Updates oder die Taskleiste können sich über die Kacheln legen. Für Dauerbetrieb Fokus-Assistent bzw.
   „Nicht stören“ aktivieren und die Taskleiste auf dem Multiviewer-Monitor ausblenden.
+- Unsignierte EXE: Virenscanner oder SmartScreen können anschlagen. `install.ps1` entfernt die Markierung „aus dem Internet“;
+  bei Bedarf eine Ausnahme für `C:\rpi-multiviewer` eintragen.
+
+**Aus dem Quellcode starten** (Entwicklung, braucht Python 3.9+): `pip install -r requirements-windows.txt`,
+dann `python src\video_controller.py`.
 
 ### Update
 

@@ -1,0 +1,105 @@
+# Windows-Paket: rpi-multiviewer.exe (Python eingebaut, PyInstaller) + mpv + Skripte.
+# Ergebnis: Artefakt "rpi-multiviewer-windows" an jedem Lauf; bei einem Tag v* zusätzlich ein Release mit der ZIP.
+name: Windows-Paket
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'windows/**'
+      - 'requirements-windows.txt'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Abhängigkeiten
+        run: python -m pip install -r requirements-windows.txt pyinstaller
+
+      - name: Programm packen
+        run: >
+          pyinstaller --noconfirm --clean --onedir --windowed
+          --name rpi-multiviewer --paths src --add-data "web;web"
+          --hidden-import psutil src/video_controller.py
+
+      - name: mpv holen (shinchiro-Build, x86_64)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern 'mpv-x86_64-2*.7z' --dir mpv-dl
+          $archiv = Get-ChildItem mpv-dl -Filter *.7z | Select-Object -First 1
+          Write-Host "mpv: $($archiv.Name)"
+          7z x $archiv.FullName -ompv-x -y | Out-Null
+          $exe = Get-ChildItem mpv-x -Recurse -Filter mpv.exe | Select-Object -First 1
+          if (-not $exe) { throw "mpv.exe nicht im Archiv" }
+          New-Item -ItemType Directory -Force dist\rpi-multiviewer\mpv | Out-Null
+          Copy-Item "$($exe.DirectoryName)\*" dist\rpi-multiviewer\mpv\ -Recurse
+          Set-Content dist\rpi-multiviewer\mpv\HERKUNFT.txt "$($archiv.Name) von https://github.com/shinchiro/mpv-winbuild-cmake (mpv: GPL/LGPL, https://mpv.io)"
+
+      - name: Skripte, Lizenz, Version
+        run: |
+          Copy-Item windows\* dist\rpi-multiviewer\
+          Copy-Item LICENSE dist\rpi-multiviewer\LICENSE.txt
+          $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "main-" + $env:GITHUB_SHA.Substring(0, 7) }
+          Set-Content dist\rpi-multiviewer\version.txt "$ver ($(Get-Date -Format yyyy-MM-dd))"
+          "VERSION=$ver" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Selbsttest (Web-UI, API)
+        run: |
+          $d = "dist\rpi-multiviewer"
+          $p = Start-Process "$d\rpi-multiviewer.exe" -ArgumentList '--port', '5055' -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $ok = (Invoke-WebRequest http://localhost:5055/health -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { }
+          }
+          try {
+            if (-not $ok) { throw "Server antwortet nicht" }
+            if ((Invoke-WebRequest http://localhost:5055/ -UseBasicParsing).Content -notmatch 'canvas') { throw "Dashboard fehlt" }
+            Invoke-WebRequest http://localhost:5055/static/js/dashboard.js -UseBasicParsing | Out-Null
+            $z = Invoke-RestMethod http://localhost:5055/api/zones -Method Post -ContentType 'application/json' `
+                   -Body '{"name":"Test","source":"testpattern","play":true,"geometry":{"x":0,"y":0,"width":640,"height":360}}'
+            Start-Sleep 6
+            $s = Invoke-RestMethod "http://localhost:5055/api/zones/$($z.id)"
+            Write-Host "Kachel: status=$($s.status) health=$($s.health) error=$($s.error)"
+            $plat = Invoke-RestMethod http://localhost:5055/api/platform
+            Write-Host "Plattform: $($plat | ConvertTo-Json -Compress)"
+            if ($s.status -ne 'playing') { Write-Host "::warning::Testbild spielt nicht (Runner ohne Anzeige?): $($s.status) $($s.error)" }
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep 2
+            if (Test-Path "$d\logs\app.log") { Get-Content "$d\logs\app.log" -Tail 40 }
+            # Testdaten nicht mit ausliefern
+            Remove-Item "$d\config", "$d\data", "$d\logs" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: ZIP
+        run: Compress-Archive -Path dist\rpi-multiviewer -DestinationPath "rpi-multiviewer-windows-$env:VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpi-multiviewer-windows-${{ env.VERSION }}
+          path: dist/rpi-multiviewer
+
+      - name: Release (nur bei Tag)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME "rpi-multiviewer-windows-$env:VERSION.zip" --title $env:GITHUB_REF_NAME --generate-notes

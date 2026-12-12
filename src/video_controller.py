@@ -18,8 +18,8 @@ from layout_manager import LayoutManager
 from multiviewer import TEMPLATES, Multiviewer
 from zone_player import TEST_SOURCES
 
-# Pi: /opt/rpi-video-player (install.sh). Windows: portable, data lives next to the code.
-_DEFAULT_BASE = Path(__file__).resolve().parent.parent if plat.IS_WINDOWS else Path("/opt/rpi-video-player")
+# Pi: /opt/rpi-video-player (install.sh). Windows: portable, data lives next to the program.
+_DEFAULT_BASE = Path(plat.APP_DIR) if plat.IS_WINDOWS else Path("/opt/rpi-video-player")
 BASE_DIR = Path(os.environ.get("MV_BASE_DIR", _DEFAULT_BASE))
 
 if plat.IS_WINDOWS:
@@ -31,7 +31,8 @@ VIDEO_DIR = BASE_DIR / "data" / "videos"
 ALLOWED_EXTENSIONS = {"mp4", "avi", "mkv", "mov", "webm", "flv", "wmv", "m4v", "ts", "mxf"}
 MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024  # 5GB
 
-app = Flask(__name__, template_folder="../web/templates", static_folder="../web/static")
+app = Flask(__name__, template_folder=str(Path(plat.RES_DIR) / "web" / "templates"),
+            static_folder=str(Path(plat.RES_DIR) / "web" / "static"))
 app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_SIZE
 
 mv = Multiviewer(base_dir=BASE_DIR)
@@ -435,7 +436,7 @@ def _shutdown(*_):
 
 
 if __name__ == "__main__":
-    # pythonw.exe (Windows autostart) has no console: log to logs/app.log instead
+    # Windows program without console (rpi-multiviewer.exe): log to logs/app.log instead
     if sys.stdout is None or sys.stderr is None:
         (BASE_DIR / "logs").mkdir(parents=True, exist_ok=True)
         _log = open(BASE_DIR / "logs" / "app.log", "a", buffering=1, encoding="utf-8")
@@ -445,7 +446,7 @@ if __name__ == "__main__":
     if "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
     print("=" * 60)
-    print("rpi-web-multiviewer" + (" (Windows)" if plat.IS_WINDOWS else ""))
+    print("rpi-multiviewer" + (" (Windows)" if plat.IS_WINDOWS else ""))
     print(f"Base dir: {BASE_DIR}")
     print("=" * 60)
     signal.signal(signal.SIGTERM, _shutdown)
