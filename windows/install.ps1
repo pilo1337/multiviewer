@@ -50,8 +50,9 @@ if ($Entfernen) {
     Schritt "Entfernen"
     Stoppen
     Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "Multiviewer.lnk") -ErrorAction SilentlyContinue
     Get-NetFirewallRule -DisplayName $Name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    Ok "Autostart und Firewall-Regel entfernt. Der Ordner $Ziel bleibt bestehen (Videos, Presets)."
+    Ok "Autostart, Startmenü-Eintrag und Firewall-Regel entfernt. Der Ordner $Ziel bleibt bestehen (Videos, Presets)."
     exit 0
 }
 
@@ -110,6 +111,17 @@ $einst    = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
 $konto    = New-ScheduledTaskPrincipal -UserId $Benutzer -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $Name -Action $aktion -Trigger $ausloeser -Settings $einst -Principal $konto -Force | Out-Null
 Ok "Aufgabe '$Name' angelegt"
+
+# Startmenü-Eintrag für alle Benutzer: nach "Beenden" im Tray-Menü wieder starten
+# (läuft er schon, öffnet ein Klick nur die Web-UI)
+$lnk = Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "Multiviewer.lnk"
+$sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+$sc.TargetPath = Join-Path $Ziel $Exe
+$sc.Arguments = "--port $Port"
+$sc.WorkingDirectory = $Ziel
+$sc.Description = "Multiviewer starten bzw. Web-UI öffnen"
+$sc.Save()
+Ok "Startmenü-Eintrag 'Multiviewer'"
 
 # -----------------------------------------------------------------------------
 Schritt "Starten"

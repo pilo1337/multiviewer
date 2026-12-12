@@ -24,9 +24,6 @@ BASE_DIR = Path(os.environ.get("MV_BASE_DIR", _DEFAULT_BASE))
 
 if plat.IS_WINDOWS:
     plat.enable_dpi_awareness()
-    _orphans = plat.kill_orphaned_tiles()
-    if _orphans:
-        print(f"Closed {_orphans} leftover tile window(s) from a previous run")
 VIDEO_DIR = BASE_DIR / "data" / "videos"
 ALLOWED_EXTENSIONS = {"mp4", "avi", "mkv", "mov", "webm", "flv", "wmv", "m4v", "ts", "mxf"}
 MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024  # 5GB
@@ -435,22 +432,58 @@ def _shutdown(*_):
     sys.exit(0)
 
 
+def _version():
+    try:
+        return (Path(plat.APP_DIR) / "version.txt").read_text(encoding="utf-8").split()[0]
+    except (OSError, IndexError):
+        return ""
+
+
+def _quit_from_tray():
+    """Tray menu "Beenden": close all tile windows, then end the process (exit code 0,
+    so the scheduled task does not restart it)."""
+    print("Quit from tray icon")
+    try:
+        mv.shutdown()
+    finally:
+        os._exit(0)
+
+
 if __name__ == "__main__":
-    # Windows program without console (multiviewer.exe): log to logs/app.log instead
-    if sys.stdout is None or sys.stderr is None:
-        (BASE_DIR / "logs").mkdir(parents=True, exist_ok=True)
-        _log = open(BASE_DIR / "logs" / "app.log", "a", buffering=1, encoding="utf-8")
-        sys.stdout = sys.stdout or _log
-        sys.stderr = sys.stderr or _log
     port = int(os.environ.get("MV_PORT", 5000))
     if "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
+
+    # Windows: already running (e.g. double-click on multiviewer.exe)? Just open the web UI.
+    # Checked before anything else, so the running instance's tile windows are left alone.
+    if not plat.single_instance():
+        import webbrowser
+        webbrowser.open(f"http://localhost:{port}")
+        sys.exit(0)
+
+    log_file = BASE_DIR / "logs" / "app.log"
+    # Windows program without console (multiviewer.exe): log to logs/app.log instead
+    if sys.stdout is None or sys.stderr is None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        _log = open(log_file, "a", buffering=1, encoding="utf-8")
+        sys.stdout = sys.stdout or _log
+        sys.stderr = sys.stderr or _log
     print("=" * 60)
-    print("multiviewer" + (" (Windows)" if plat.IS_WINDOWS else ""))
+    print("multiviewer" + (" (Windows)" if plat.IS_WINDOWS else "") + (f" {_version()}" if _version() else ""))
     print(f"Base dir: {BASE_DIR}")
     print("=" * 60)
+    if plat.IS_WINDOWS:
+        _orphans = plat.kill_orphaned_tiles()
+        if _orphans:
+            print(f"Closed {_orphans} leftover tile window(s) from a previous run")
     signal.signal(signal.SIGTERM, _shutdown)
     atexit.register(mv.shutdown)
     startup()
+    if plat.IS_WINDOWS and "--no-tray" not in sys.argv:
+        try:
+            import tray
+            tray.start(port, str(log_file), _quit_from_tray, _version())
+        except Exception as e:  # noqa: BLE001 - the multiviewer must run even without tray icon
+            print(f"Tray icon not available: {e}")
     print(f"Web UI: http://localhost:{port}  |  mpv: {plat.mpv_executable(mv.settings)}")
     app.run(host="0.0.0.0", port=port, debug=False, threaded=True)

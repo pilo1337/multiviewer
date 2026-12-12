@@ -264,6 +264,22 @@ def _user32():
     return _U32
 
 
+_instance_mutex = None
+
+
+def single_instance(name="multiviewer"):
+    """Windows: True if no other instance runs in this session (named mutex).
+    The handle is kept for the lifetime of the process. Linux: always True."""
+    global _instance_mutex
+    if not IS_WINDOWS:
+        return True
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    _instance_mutex = kernel32.CreateMutexW(None, False, f"Local\\{name}")
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
 def enable_dpi_awareness():
     """Without this, Windows display scaling (125 %/150 %) would distort coordinates."""
     if not IS_WINDOWS:

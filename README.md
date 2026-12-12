@@ -61,16 +61,22 @@ Das Skript
 - gibt Port 5000 in der Firewall frei (`-Port`, Domäne und privat),
 - legt eine geplante Aufgabe an, die den Multiviewer bei der Anmeldung des Benutzers startet und nach einem Absturz
   neu startet (`-Benutzer`, Standard: der angemeldete Benutzer),
+- legt den Startmenü-Eintrag „Multiviewer“ an,
 - startet ihn sofort, wenn dieser Benutzer angemeldet ist.
+
+Im Infobereich neben der Uhr erscheint ein Symbol (vier Kacheln). Ein Klick öffnet die Web-UI, Rechtsklick zeigt
+Adresse und Version sowie **Web-UI öffnen**, **Log öffnen** und **Beenden** (schließt alle Kachel-Fenster, kein
+automatischer Neustart). Wieder starten über den Startmenü-Eintrag oder `starten.bat`. Läuft der Multiviewer schon,
+öffnet ein Start nur die Web-UI.
 
 Bewusst kein Windows-Dienst: Dienste laufen ohne Bildschirm und können keine Fenster anzeigen. Der PC braucht also
 eine angemeldete Sitzung. Für Anzeige-PCs die automatische Anmeldung einrichten (z. B. Sysinternals *Autologon*).
-`install.ps1 -Entfernen` nimmt Autostart und Firewall-Regel wieder heraus, der Ordner bleibt.
+`install.ps1 -Entfernen` nimmt Autostart, Startmenü-Eintrag und Firewall-Regel wieder heraus, der Ordner bleibt.
 
 | | |
 |---|---|
 | Monitor wählen | Dropdown **Monitor** oben im Dashboard. Die Auflösung wird automatisch übernommen |
-| Starten / Stoppen | `starten.bat` / `stoppen.bat` im Programmordner (die Kachel-Fenster schließen mit) |
+| Starten / Beenden | Startmenü „Multiviewer“ bzw. Tray-Symbol → **Beenden**; alternativ `starten.bat` / `stoppen.bat` im Programmordner |
 | Log | `logs\app.log`, live mit `log-anzeigen.bat` |
 | Version | `version.txt` |
 | anderes mpv | `POST /api/settings {"mpv_path": "D:\\Tools\\mpv\\mpv.exe"}`, sonst wird `mpv\mpv.exe` im Programmordner genutzt |
