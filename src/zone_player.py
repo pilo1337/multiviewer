@@ -27,16 +27,6 @@ TEST_SOURCES = {
     "black": "av://lavfi:color=c=black:size=640x360:rate=5",
 }
 
-LABEL_POSITIONS = {
-    "top-left": 7, "top-center": 8, "top-right": 9,
-    "bottom-left": 1, "bottom-center": 2, "bottom-right": 3,
-}
-
-
-def _ass_escape(text):
-    return str(text).replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
-
-
 class ZonePlayer:
     """Manages one MPV process that renders into one rectangle of the screen."""
 
@@ -59,8 +49,6 @@ class ZonePlayer:
         self.volume = 50
         self.loop = True
         self.audio = False              # only one zone normally has audio ("audio follow")
-        self.show_label = True
-        self.label_position = "bottom-left"
         self.low_latency = True         # for live streams
         self.low_cpu = False            # skip loop filter + frame dropping
         self.hwdec = ""                 # per-tile override, "" = use global setting
@@ -83,8 +71,8 @@ class ZonePlayer:
         self._cleanup_socket()
 
     # ------------------------------------------------------------------ config
-    CONFIG_KEYS = ("name", "source", "volume", "loop", "audio", "show_label",
-                   "label_position", "low_latency", "low_cpu", "autoplay", "hwdec")
+    CONFIG_KEYS = ("name", "source", "volume", "loop", "audio",
+                   "low_latency", "low_cpu", "autoplay", "hwdec")
 
     def apply_config(self, cfg):
         for key in self.CONFIG_KEYS:
@@ -94,8 +82,6 @@ class ZonePlayer:
             g = cfg["geometry"]
             self.geometry = {k: int(round(float(g[k]))) for k in ("x", "y", "width", "height")}
         self.volume = max(0, min(100, int(self.volume)))
-        if self.label_position not in LABEL_POSITIONS:
-            self.label_position = "bottom-left"
 
     def to_config(self):
         cfg = {k: getattr(self, k) for k in self.CONFIG_KEYS}
@@ -305,21 +291,13 @@ class ZonePlayer:
 
     # ---------------------------------------------------------------- overlay
     def update_overlay(self):
-        """Draw label and 'NO SIGNAL' via MPV's OSD overlay (ASS)."""
+        """Draw 'NO SIGNAL' / 'RECONNECTING' via MPV's OSD overlay (ASS)."""
         if not self.is_running():
             return
         w, h = self.geometry["width"], self.geometry["height"]
         events = []
 
         fs = max(14, int(h * 0.065))
-        margin = max(6, int(fs * 0.5))
-        if self.show_label and self.name:
-            an = LABEL_POSITIONS.get(self.label_position, 1)
-            px = {1: margin, 4: margin, 7: margin, 2: w // 2, 8: w // 2}.get(an, w - margin)
-            py = margin if an in (7, 8, 9) else h - margin
-            events.append(f"{{\\an{an}\\pos({px},{py})\\fs{fs}\\b1\\bord{max(2, fs // 12)}"
-                          f"\\shad0\\1c&HFFFFFF&\\3c&H000000&}}{_ass_escape(self.name)}")
-
         if self.health in ("reconnecting", "lost"):
             txt = "NO SIGNAL" if self.health == "lost" else "RECONNECTING…"
             events.append(f"{{\\an5\\pos({w // 2},{h // 2})\\fs{int(fs * 1.3)}\\b1\\bord3\\shad0"

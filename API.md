@@ -10,7 +10,6 @@ Errors return `{"error": "..."}` with status 400/404/500.
   "id": 1, "name": "CAM 1", "source": "rtsp://10.0.0.11/stream2",
   "geometry": {"x": 4, "y": 4, "width": 954, "height": 534},
   "volume": 50, "loop": true, "audio": true,
-  "show_label": true, "label_position": "bottom-left",
   "low_latency": true, "low_cpu": false, "autoplay": true,
   "status": "playing", "health": "ok", "position": 12.3, "duration": 0,
   "is_stream": true, "error": null, "pid": 1234
@@ -19,7 +18,6 @@ Errors return `{"error": "..."}` with status 400/404/500.
 
 - `status`: `stopped | starting | playing | paused | error`
 - `health`: `idle | ok | reconnecting | lost`
-- `label_position`: `top-left | top-center | top-right | bottom-left | bottom-center | bottom-right`
 - `source`: file name from the upload folder, absolute path, `rtsp:// srt:// udp:// rtp:// rtmp:// http(s):// av://` URL, or `testpattern | testpattern-bars | testpattern-motion | black`
 
 ## Status & settings

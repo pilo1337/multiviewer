@@ -73,8 +73,6 @@ function bindUI() {
     });
     $('renumber').onclick = () => run(() => apiClient.post('/api/zones/renumber-by-position'));
     $('z-source').onchange = (e) => patch({ source: e.target.value.trim() || null });
-    $('z-show-label').onchange = (e) => patch({ show_label: e.target.checked });
-    $('z-label-pos').onchange = (e) => patch({ label_position: e.target.value });
     $('z-low-latency').onchange = (e) => patch({ low_latency: e.target.checked });
     $('z-low-cpu').onchange = (e) => patch({ low_cpu: e.target.checked });
     $('z-loop').onchange = (e) => patch({ loop: e.target.checked });
@@ -224,8 +222,6 @@ function fillEditor(z, force) {
     setVal('z-id', z.id, force);
     setVal('z-name', z.name, force);
     setVal('z-source', z.source, force);
-    setVal('z-show-label', z.show_label, force);
-    setVal('z-label-pos', z.label_position, force);
     setVal('z-low-latency', z.low_latency, force);
     setVal('z-low-cpu', z.low_cpu, force);
     setVal('z-loop', z.loop, force);

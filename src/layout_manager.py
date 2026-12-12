@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Layout presets for the multiviewer.
-A preset stores the complete picture: every zone with geometry, source, label,
+A preset stores the complete picture: every zone with geometry, source, name,
 audio flag and stream options.
 """
 

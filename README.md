@@ -1,22 +1,21 @@
 # rpi-multiviewer
 
 Schlanke Variante von [Felix2180/rpi-web-multiviewer](https://github.com/Felix2180/rpi-web-multiviewer) (MIT) für den Einsatz mit Wallcontrol und dem Pi-Netboot.
-Entfernt gegenüber dem Original: Tally-Rahmen und die alten Single-Zone-Endpunkte (`/api/play`, `/api/stop`, `/api/pause`, `/api/geometry`, `/api/volume`).
+Entfernt gegenüber dem Original: Tally-Rahmen, Label-Einblendung und die alten Single-Zone-Endpunkte (`/api/play`, `/api/stop`, `/api/pause`, `/api/geometry`, `/api/volume`).
 
 Web-gesteuerter Multiviewer für Raspberry Pi 5, Pi 4 und Windows auf Basis von
 [raspberry-pi-single-zone-video-player](https://github.com/keep-on-walking/raspberry-pi-single-zone-video-player).
 Statt einer Videozone gibt es beliebig viele **Kacheln**. Jede Kachel ist ein eigener mpv-Prozess
-mit eigener Quelle, eigenem Label und eigenem Watchdog.
+mit eigener Quelle und eigenem Watchdog.
 
 ## Features
 
 - **Mehrere Kacheln** frei positionier- und skalierbar (Drag & Drop im Browser, Änderung live per `xdotool`, ohne den Feed neu zu starten)
 - **Vorlagen**: `1`, `2x1`, `1x2`, `2x2`, `3x2`, `3x3`, `4x4`, `1+3`, `1+5`, `1+7`, `2+8` sowie ein frei wählbares Raster (bis 8×8) mit Abstand (Gap)
 - **Quellen pro Kachel**: lokale Dateien, `rtsp://`, `srt://`, `udp://`, `rtmp://`, `http(s)://` (HLS), Testbilder (`testpattern`, `testpattern-motion`, `black`)
-- **Label/UMD** pro Kachel (6 Positionen), eingeblendet über das OSD von mpv
 - **Audio-Follow**: immer nur eine Kachel ist hörbar, umschaltbar
 - **Watchdog pro Kachel**: erkennt abgestürzte oder eingefrorene Streams, reconnectet mit Backoff und blendet „RECONNECTING / NO SIGNAL“ ein. Die anderen Kacheln laufen unbeeinflusst weiter.
-- **Layout-Presets** speichern Geometrie, Quellen, Labels und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
+- **Layout-Presets** speichern Geometrie, Quellen, Namen und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
 - **Boot-Verhalten**: Das als ⭐ markierte Preset wird beim Start geladen; ohne Default-Preset wird der letzte Zustand wiederhergestellt.
 - **Low latency** (für Live-Streams) und **Low CPU** (Loopfilter überspringen, Frames droppen) pro Kachel
 
@@ -115,7 +114,7 @@ Neu gegenüber dem Original:
 1. Vorlage wählen (z. B. `2x2`), oder per **＋ Add tile** einzeln Kacheln anlegen
 2. Kachel anklicken → rechts Name und Quelle eintragen → **▶ Play**
 3. Kacheln ziehen oder Ecken greifen. Die Änderung wird beim Loslassen übernommen. Snap 4/8/20 px.
-4. Audio-Follow, Label-Position und Low-Latency/Low-CPU pro Kachel einstellen
+4. Audio-Follow und Low-Latency/Low-CPU pro Kachel einstellen
 5. **Layout preset** speichern, mit ☆ als Boot-Layout markieren
 
 **Kachel-IDs** (über sie spricht die API die Kacheln an) bleiben stabil: Neue Kacheln bekommen immer die kleinste freie ID,
@@ -182,7 +181,7 @@ zeigt CPU-Last, Temperatur, freien RAM sowie Unterspannung/Drosselung (`vcgencmd
 
 | Key | Default | Bedeutung |
 |---|---|---|
-| `vo` | `xv` | Video-Output. `gpu` liefert schärfere Labels (das OSD wird bei `xv` mit dem Video skaliert), ausprobieren |
+| `vo` | `xv` | Video-Output. `gpu` liefert eine schärfere Einblendung „NO SIGNAL“ (das OSD wird bei `xv` mit dem Video skaliert), ausprobieren |
 | `hwdec` | `auto` | Hardware-Dekodierung |
 | `decoder_threads` | `2` | Software-Decoder-Threads **pro Kachel** |
 | `stretch` | `true` | `true` = Bild füllt die Kachel, `false` = Letterbox innerhalb der Kachel |
@@ -225,7 +224,6 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 
 - **Kachel bleibt schwarz:** Quelle prüfen mit `DISPLAY=:1 mpv <url>`. Bei RTSP Benutzer/Passwort in der URL kontrollieren.
 - **Verschieben startet den Feed neu:** `xdotool` fehlt (`sudo apt install xdotool`).
-- **Labels fehlen:** Mit `vo=xv` muss das OSD-Rendering funktionieren. Sonst `vo` auf `gpu` umstellen.
 - **Kacheln überlagern sich falsch:** Mit „⬆ Front“ / „⬇ Back“ die Stapelreihenfolge ändern (wichtig für Bild-in-Bild).
 
 ## Dateistruktur

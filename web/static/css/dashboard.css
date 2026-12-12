@@ -517,7 +517,6 @@ body {
 .grid-builder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px;
     color: var(--text-muted); font-size: 13px; }
 .grid-builder .input-number { width: 64px; padding: 6px 8px; }
-.two-col { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .seg { display: flex; gap: 4px; }
 .seg .btn { flex: 1; padding: 8px 4px; }
 .seg .btn[data-v="program"].active { background: var(--danger); }
