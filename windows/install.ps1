@@ -1,11 +1,11 @@
 ﻿# =============================================================================
-# rpi-multiviewer - Windows einrichten oder aktualisieren
+# multiviewer - Windows einrichten oder aktualisieren
 #
 # Im entpackten Paket als Administrator ausführen:
 #   powershell -ExecutionPolicy Bypass -File install.ps1
 #
 # Optionen:
-#   -Ziel C:\rpi-multiviewer   Programmordner (Videos, Presets, Logs liegen darin)
+#   -Ziel C:\multiviewer   Programmordner (Videos, Presets, Logs liegen darin)
 #   -Port 5000                 Port der Web-UI und API (Wallcontrol erwartet 5000)
 #   -Benutzer PC\anzeige       Konto, unter dem der Multiviewer bei der Anmeldung startet
 #                              (Standard: wer das Skript aufruft)
@@ -15,15 +15,15 @@
 # config\ (Zustand, Presets), data\ (Videos) und logs\ bleiben dabei erhalten.
 # =============================================================================
 param(
-    [string]$Ziel = "C:\rpi-multiviewer",
+    [string]$Ziel = "C:\multiviewer",
     [int]$Port = 5000,
     [string]$Benutzer = "",
     [switch]$Entfernen
 )
 
 $ErrorActionPreference = "Stop"
-$Name = "rpi-multiviewer"
-$Exe  = "rpi-multiviewer.exe"
+$Name = "multiviewer"
+$Exe  = "multiviewer.exe"
 
 function Schritt($t) { Write-Host "`n==> $t" -ForegroundColor Cyan }
 function Ok($t)      { Write-Host "    $t" -ForegroundColor Green }
@@ -65,6 +65,26 @@ if ((Resolve-Path $Quelle).Path.TrimEnd('\') -ne (Resolve-Path $Ziel).Path.TrimE
     # /MIR entfernt alte Programmdateien; /XD schützt die Daten vor Kopieren und Löschen
     robocopy $Quelle $Ziel /MIR /XD config data logs /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Kopieren fehlgeschlagen (robocopy $LASTEXITCODE)." }
+}
+# Umstieg von früheren Versionen namens "rpi-multiviewer": alten Autostart und alte Firewall-Regel
+# entfernen, Presets, Zustand und Videos übernehmen. Der alte Ordner bleibt stehen und kann danach gelöscht werden.
+$Alt = "rpi-multiviewer"
+if (Get-ScheduledTask -TaskName $Alt -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask -TaskName $Alt -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $Alt -Confirm:$false
+    Ok "Alten Autostart '$Alt' entfernt"
+}
+Get-Process -Name $Alt -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-NetFirewallRule -DisplayName $Alt -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+$AltOrdner = "C:\$Alt"
+if ((Test-Path "$AltOrdner\config") -and -not (Test-Path "$Ziel\config\layouts.json") -and -not (Test-Path "$Ziel\config\state.json")) {
+    foreach ($d in "config", "data") {
+        if (Test-Path "$AltOrdner\$d") {
+            robocopy "$AltOrdner\$d" "$Ziel\$d" /E /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "Übernahme aus $AltOrdner\$d fehlgeschlagen (robocopy $LASTEXITCODE)." }
+        }
+    }
+    Ok "Presets, Zustand und Videos aus $AltOrdner übernommen (Ordner kann gelöscht werden)"
 }
 Get-ChildItem $Ziel -Recurse -File | Unblock-File   # Markierung "aus dem Internet" entfernen
 foreach ($d in "config", "data\videos", "logs") { New-Item -ItemType Directory -Force (Join-Path $Ziel $d) | Out-Null }

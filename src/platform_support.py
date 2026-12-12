@@ -22,7 +22,7 @@ import uuid
 IS_WINDOWS = sys.platform.startswith("win")
 
 # Packed as a Windows program (PyInstaller): no Python installation on the client.
-#   APP_DIR: folder of rpi-multiviewer.exe (data, logs, mpv\ live next to it)
+#   APP_DIR: folder of multiviewer.exe (data, logs, mpv\ live next to it)
 #   RES_DIR: bundled read-only files (web\), inside _internal\
 # Run from source: both are the project folder.
 FROZEN = bool(getattr(sys, "frozen", False))

@@ -22,11 +22,11 @@ if [ -z "$SCRIPT_SRC" ] || [ ! -f "$(dirname "$SCRIPT_SRC")/src/video_controller
         echo "Please run as root: curl -sSL <url>/install.sh | sudo bash"
         exit 1
     fi
-    echo "Fetching rpi-web-multiviewer from $REPO_URL ..."
+    echo "Fetching multiviewer from $REPO_URL ..."
     command -v git >/dev/null 2>&1 || { apt update && apt install -y git; }
     TMP_DIR="$(mktemp -d)"
-    git clone --depth 1 "$REPO_URL" "$TMP_DIR/rpi-web-multiviewer"
-    exec bash "$TMP_DIR/rpi-web-multiviewer/install.sh" "$@" < /dev/tty
+    git clone --depth 1 "$REPO_URL" "$TMP_DIR/multiviewer"
+    exec bash "$TMP_DIR/multiviewer/install.sh" "$@" < /dev/tty
 fi
 
 echo "======================================================================="

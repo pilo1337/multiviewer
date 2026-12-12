@@ -1,4 +1,4 @@
-# rpi-multiviewer
+# Multiviewer
 
 Schlanke Variante von [Felix2180/rpi-web-multiviewer](https://github.com/Felix2180/rpi-web-multiviewer) (MIT) für den Einsatz mit Wallcontrol und dem Pi-Netboot.
 Entfernt gegenüber dem Original: Tally-Rahmen, Label-Einblendung und die alten Single-Zone-Endpunkte (`/api/play`, `/api/stop`, `/api/pause`, `/api/geometry`, `/api/volume`).
@@ -45,7 +45,7 @@ Danach `http://<pi-ip>:5000` öffnen. Der Bildschirm bleibt schwarz, bis eine Ka
 Läuft unter Windows 10/11, z. B. auf einem All-in-One-PC. Jede Kachel ist ein randloses mpv-Fenster. Der Multiviewer
 belegt den gewählten Monitor komplett und liegt über allen anderen Fenstern.
 
-Es wird **kein Python** installiert: Das Paket enthält `rpi-multiviewer.exe` (Python eingebaut, mit PyInstaller gepackt),
+Es wird **kein Python** installiert: Das Paket enthält `multiviewer.exe` (Python eingebaut, mit PyInstaller gepackt),
 mpv und die Web-UI. GitHub Actions baut es bei jeder Änderung an `src/`, `web/` oder `windows/`
 (Actions → „Windows-Paket“ → Artefakt). Bei einem Tag `v*` entsteht zusätzlich ein Release mit der ZIP-Datei.
 
@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
 Das Skript
-- kopiert das Programm nach `C:\rpi-multiviewer` (`-Ziel`). Beim Aktualisieren bleiben `config\` (Zustand, Presets),
+- kopiert das Programm nach `C:\multiviewer` (`-Ziel`). Beim Aktualisieren bleiben `config\` (Zustand, Presets),
   `data\` (Videos) und `logs\` erhalten,
 - gibt Port 5000 in der Firewall frei (`-Port`, Domäne und privat),
 - legt eine geplante Aufgabe an, die den Multiviewer bei der Anmeldung des Benutzers startet und nach einem Absturz
@@ -84,7 +84,7 @@ Unterschiede zum Pi:
 - Windows-Benachrichtigungen, Updates oder die Taskleiste können sich über die Kacheln legen. Für Dauerbetrieb Fokus-Assistent bzw.
   „Nicht stören“ aktivieren und die Taskleiste auf dem Multiviewer-Monitor ausblenden.
 - Unsignierte EXE: Virenscanner oder SmartScreen können anschlagen. `install.ps1` entfernt die Markierung „aus dem Internet“;
-  bei Bedarf eine Ausnahme für `C:\rpi-multiviewer` eintragen.
+  bei Bedarf eine Ausnahme für `C:\multiviewer` eintragen.
 
 **Aus dem Quellcode starten** (Entwicklung, braucht Python 3.9+): `pip install -r requirements-windows.txt`,
 dann `python src\video_controller.py`.

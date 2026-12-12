@@ -1,5 +1,5 @@
-# Windows-Paket: rpi-multiviewer.exe (Python eingebaut, PyInstaller) + mpv + Skripte.
-# Ergebnis: Artefakt "rpi-multiviewer-windows" an jedem Lauf; bei einem Tag v* zusätzlich ein Release mit der ZIP.
+# Windows-Paket: multiviewer.exe (Python eingebaut, PyInstaller) + mpv + Skripte.
+# Ergebnis: Artefakt "multiviewer-windows" an jedem Lauf; bei einem Tag v* zusätzlich ein Release mit der ZIP.
 name: Windows-Paket
 
 on:
@@ -36,7 +36,7 @@ jobs:
       - name: Programm packen
         run: >
           pyinstaller --noconfirm --clean --onedir --windowed
-          --name rpi-multiviewer --paths src --add-data "web;web"
+          --name multiviewer --paths src --add-data "web;web"
           --hidden-import psutil src/video_controller.py
 
       - name: mpv holen (shinchiro-Build, x86_64)
@@ -49,22 +49,22 @@ jobs:
           7z x $archiv.FullName -ompv-x -y | Out-Null
           $exe = Get-ChildItem mpv-x -Recurse -Filter mpv.exe | Select-Object -First 1
           if (-not $exe) { throw "mpv.exe nicht im Archiv" }
-          New-Item -ItemType Directory -Force dist\rpi-multiviewer\mpv | Out-Null
-          Copy-Item "$($exe.DirectoryName)\*" dist\rpi-multiviewer\mpv\ -Recurse
-          Set-Content dist\rpi-multiviewer\mpv\HERKUNFT.txt "$($archiv.Name) von https://github.com/shinchiro/mpv-winbuild-cmake (mpv: GPL/LGPL, https://mpv.io)"
+          New-Item -ItemType Directory -Force dist\multiviewer\mpv | Out-Null
+          Copy-Item "$($exe.DirectoryName)\*" dist\multiviewer\mpv\ -Recurse
+          Set-Content dist\multiviewer\mpv\HERKUNFT.txt "$($archiv.Name) von https://github.com/shinchiro/mpv-winbuild-cmake (mpv: GPL/LGPL, https://mpv.io)"
 
       - name: Skripte, Lizenz, Version
         run: |
-          Copy-Item windows\* dist\rpi-multiviewer\
-          Copy-Item LICENSE dist\rpi-multiviewer\LICENSE.txt
+          Copy-Item windows\* dist\multiviewer\
+          Copy-Item LICENSE dist\multiviewer\LICENSE.txt
           $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "main-" + $env:GITHUB_SHA.Substring(0, 7) }
-          Set-Content dist\rpi-multiviewer\version.txt "$ver ($(Get-Date -Format yyyy-MM-dd))"
+          Set-Content dist\multiviewer\version.txt "$ver ($(Get-Date -Format yyyy-MM-dd))"
           "VERSION=$ver" | Out-File $env:GITHUB_ENV -Append
 
       - name: Selbsttest (Web-UI, API)
         run: |
-          $d = "dist\rpi-multiviewer"
-          $p = Start-Process "$d\rpi-multiviewer.exe" -ArgumentList '--port', '5055' -PassThru
+          $d = "dist\multiviewer"
+          $p = Start-Process "$d\multiviewer.exe" -ArgumentList '--port', '5055' -PassThru
           $ok = $false
           for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
             Start-Sleep 1
@@ -91,19 +91,19 @@ jobs:
           }
 
       - name: ZIP
-        run: Compress-Archive -Path dist\rpi-multiviewer -DestinationPath "rpi-multiviewer-windows-$env:VERSION.zip"
+        run: Compress-Archive -Path dist\multiviewer -DestinationPath "multiviewer-windows-$env:VERSION.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rpi-multiviewer-windows-${{ env.VERSION }}
-          path: dist/rpi-multiviewer
+          name: multiviewer-windows-${{ env.VERSION }}
+          path: dist/multiviewer
 
       - name: Release (nur bei Tag)
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zip = "rpi-multiviewer-windows-$env:VERSION.zip"
+          $zip = "multiviewer-windows-$env:VERSION.zip"
           # Release schon vorhanden (z. B. im Browser über "Draft a new release" angelegt)? Dann nur die ZIP anhängen.
           gh release view $env:GITHUB_REF_NAME 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {

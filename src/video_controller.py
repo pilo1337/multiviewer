@@ -436,7 +436,7 @@ def _shutdown(*_):
 
 
 if __name__ == "__main__":
-    # Windows program without console (rpi-multiviewer.exe): log to logs/app.log instead
+    # Windows program without console (multiviewer.exe): log to logs/app.log instead
     if sys.stdout is None or sys.stderr is None:
         (BASE_DIR / "logs").mkdir(parents=True, exist_ok=True)
         _log = open(BASE_DIR / "logs" / "app.log", "a", buffering=1, encoding="utf-8")
@@ -446,7 +446,7 @@ if __name__ == "__main__":
     if "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
     print("=" * 60)
-    print("rpi-multiviewer" + (" (Windows)" if plat.IS_WINDOWS else ""))
+    print("multiviewer" + (" (Windows)" if plat.IS_WINDOWS else ""))
     print(f"Base dir: {BASE_DIR}")
     print("=" * 60)
     signal.signal(signal.SIGTERM, _shutdown)
