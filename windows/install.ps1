@@ -117,11 +117,13 @@ $angemeldet = (Get-CimInstance Win32_ComputerSystem).UserName
 if ($angemeldet -and $angemeldet -ieq $Benutzer) {
     Start-ScheduledTask -TaskName $Name
     $okay = $false
-    for ($i = 0; $i -lt 20 -and -not $okay; $i++) {
-        Start-Sleep -Seconds 1
-        try { $okay = (Invoke-WebRequest "http://localhost:$Port/health" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { }
+    Write-Host "    warte auf den Start (der erste Start kann wegen des Virenscanners eine Minute dauern) ..."
+    $uhr = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $okay -and $uhr.Elapsed.TotalSeconds -lt 120) {
+        Start-Sleep -Seconds 2
+        try { $okay = (Invoke-WebRequest "http://localhost:$Port/health" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { }
     }
-    if ($okay) { Ok "läuft" } else { Hinweis "Antwortet noch nicht. Log: $Ziel\logs\app.log" }
+    if ($okay) { Ok ("läuft (nach {0:N0} s)" -f $uhr.Elapsed.TotalSeconds) } else { Hinweis "Antwortet noch nicht. Log: $Ziel\logs\app.log" }
 } else {
     Hinweis "$Benutzer ist nicht angemeldet. Der Multiviewer startet bei dessen nächster Anmeldung."
 }

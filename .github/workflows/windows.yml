@@ -66,10 +66,13 @@ jobs:
           $d = "dist\multiviewer"
           $p = Start-Process "$d\multiviewer.exe" -ArgumentList '--port', '5055' -PassThru
           $ok = $false
-          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
-            Start-Sleep 1
-            try { $ok = (Invoke-WebRequest http://localhost:5055/health -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { }
+          $uhr = [Diagnostics.Stopwatch]::StartNew()
+          # Erster Start eines frisch entpackten Pakets kann dauern (Virenscanner prüft alle Dateien)
+          while (-not $ok -and $uhr.Elapsed.TotalSeconds -lt 240) {
+            Start-Sleep 2
+            try { $ok = (Invoke-WebRequest http://localhost:5055/health -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { }
           }
+          Write-Host ("Start bis zur ersten Antwort: {0:N0} s" -f $uhr.Elapsed.TotalSeconds)
           try {
             if (-not $ok) { throw "Server antwortet nicht" }
             if ((Invoke-WebRequest http://localhost:5055/ -UseBasicParsing).Content -notmatch 'canvas') { throw "Dashboard fehlt" }
