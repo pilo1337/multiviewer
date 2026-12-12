@@ -243,13 +243,6 @@ def api_zone_geometry(zone_id):
     return jsonify(mv.update_zone(zone_id, {"geometry": d}).to_status())
 
 
-@app.route("/api/zones/<int:zone_id>/tally", methods=["POST"])
-@api
-def api_zone_tally(zone_id):
-    mv.set_tally({zone_id: body().get("state", "off")})
-    return jsonify(mv.get(zone_id).to_status())
-
-
 @app.route("/api/zones/<int:zone_id>/renumber", methods=["POST"])
 @api
 def api_zone_renumber(zone_id):
@@ -296,24 +289,6 @@ def api_audio_follow():
     """Audio follow: {"zone": 3} -> only zone 3 is audible. {"zone": null} -> all muted."""
     mv.set_audio_follow(body().get("zone"))
     return jsonify({"audio_zone": next((z.id for z in mv.zones if z.audio), None)})
-
-
-@app.route("/api/tally", methods=["POST"])
-@api
-def api_tally_bulk():
-    """{"program": 1, "preview": 2} or {"1": "program", "2": "preview"}.
-    With program/preview keys, every other zone is cleared."""
-    d = body()
-    if "program" in d or "preview" in d:
-        mapping = {z.id: "off" for z in mv.zones}
-        if d.get("preview") is not None:
-            mapping[int(d["preview"])] = "preview"
-        if d.get("program") is not None:
-            mapping[int(d["program"])] = "program"
-    else:
-        mapping = {int(k): v for k, v in d.items()}
-    mv.set_tally(mapping)
-    return jsonify({z.id: z.tally for z in mv.zones})
 
 
 @app.route("/api/layout/template", methods=["POST"])
@@ -395,66 +370,6 @@ def api_set_default_preset(name):
 def api_clear_default_preset():
     layouts.set_default(None)
     return jsonify({"status": "default cleared"})
-
-
-# =============================================================================
-# Legacy single-zone endpoints (Node-RED compatibility) - act on ?zone=<id> or zone 1st
-# =============================================================================
-
-def _legacy_zone():
-    zid = request.args.get("zone") or body().get("zone")
-    if zid is not None:
-        return mv.get(zid)
-    if not mv.zones:
-        W, H = mv.settings["display_width"], mv.settings["display_height"]
-        return mv.add_zone({"geometry": {"x": 0, "y": 0, "width": W, "height": H}}, play=False)
-    return mv.zones[0]
-
-
-@app.route("/api/play", methods=["POST"])
-@api
-def api_play_legacy():
-    d = body()
-    z = _legacy_zone()
-    if not d.get("source"):
-        raise ValueError("No source provided")
-    ok = mv.play_zone(z.id, d["source"], loop=d.get("loop", True), volume=d.get("volume", 50))
-    if not ok:
-        return jsonify({"error": "Failed to start playback"}), 500
-    return jsonify({"status": "playing", "source": d["source"], "zone": z.id})
-
-
-@app.route("/api/stop", methods=["POST"])
-@api
-def api_stop_legacy():
-    zid = request.args.get("zone") or body().get("zone")
-    if zid is None:
-        mv.stop_all()
-    else:
-        mv.stop_zone(zid)
-    return jsonify({"status": "stopped"})
-
-
-@app.route("/api/pause", methods=["POST"])
-@api
-def api_pause_legacy():
-    return jsonify({"status": _legacy_zone().pause()})
-
-
-@app.route("/api/geometry", methods=["POST"])
-@api
-def api_geometry_legacy():
-    d = body()
-    z = _legacy_zone()
-    return jsonify(mv.update_zone(z.id, {"geometry": d}).to_status())
-
-
-@app.route("/api/volume", methods=["POST"])
-@api
-def api_volume_legacy():
-    z = _legacy_zone()
-    z.set_volume(body().get("volume", 50))
-    return jsonify({"status": "ok", "volume": z.volume})
 
 
 # =============================================================================

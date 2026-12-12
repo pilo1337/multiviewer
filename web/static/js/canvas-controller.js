@@ -4,7 +4,6 @@
  */
 const ZONE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#06b6d4',
                      '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#eab308', '#ef4444'];
-const TALLY_STROKE = { program: '#ef4444', preview: '#22c55e', standby: '#f59e0b' };
 
 class CanvasController {
     constructor(canvasId) {
@@ -187,14 +186,9 @@ class CanvasController {
         ctx.fillStyle = color + (z.status === 'playing' ? '55' : '22');
         ctx.fillRect(x, y, w, h);
 
-        const tally = TALLY_STROKE[z.tally];
-        ctx.lineWidth = tally ? 4 : (selected ? 3 : 1.5);
-        ctx.strokeStyle = tally || (selected ? '#fff' : color);
+        ctx.lineWidth = selected ? 3 : 1.5;
+        ctx.strokeStyle = selected ? '#fff' : color;
         ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
-        if (tally && selected) {
-            ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff';
-            ctx.strokeRect(x + 6, y + 6, w - 12, h - 12); ctx.setLineDash([]);
-        }
 
         ctx.save();
         ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();

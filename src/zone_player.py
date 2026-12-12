@@ -27,12 +27,6 @@ TEST_SOURCES = {
     "black": "av://lavfi:color=c=black:size=640x360:rate=5",
 }
 
-TALLY_COLORS = {          # ASS colours are &HBBGGRR&
-    "program": "&H0000FF&",   # red
-    "preview": "&H00FF00&",   # green
-    "standby": "&H00C8FF&",   # amber
-}
-
 LABEL_POSITIONS = {
     "top-left": 7, "top-center": 8, "top-right": 9,
     "bottom-left": 1, "bottom-center": 2, "bottom-right": 3,
@@ -67,7 +61,6 @@ class ZonePlayer:
         self.audio = False              # only one zone normally has audio ("audio follow")
         self.show_label = True
         self.label_position = "bottom-left"
-        self.tally = "off"              # off | preview | program | standby
         self.low_latency = True         # for live streams
         self.low_cpu = False            # skip loop filter + frame dropping
         self.hwdec = ""                 # per-tile override, "" = use global setting
@@ -91,7 +84,7 @@ class ZonePlayer:
 
     # ------------------------------------------------------------------ config
     CONFIG_KEYS = ("name", "source", "volume", "loop", "audio", "show_label",
-                   "label_position", "tally", "low_latency", "low_cpu", "autoplay", "hwdec")
+                   "label_position", "low_latency", "low_cpu", "autoplay", "hwdec")
 
     def apply_config(self, cfg):
         for key in self.CONFIG_KEYS:
@@ -101,8 +94,6 @@ class ZonePlayer:
             g = cfg["geometry"]
             self.geometry = {k: int(round(float(g[k]))) for k in ("x", "y", "width", "height")}
         self.volume = max(0, min(100, int(self.volume)))
-        if self.tally not in ("off", *TALLY_COLORS):
-            self.tally = "off"
         if self.label_position not in LABEL_POSITIONS:
             self.label_position = "bottom-left"
 
@@ -242,10 +233,6 @@ class ZonePlayer:
             if self.audio:
                 self._send({"command": ["set_property", "volume", self.volume]})
 
-    def set_tally(self, tally):
-        self.tally = tally if tally in TALLY_COLORS else "off"
-        self.update_overlay()
-
     def set_geometry(self, x, y, width, height):
         """Move/resize the live window without restarting the feed (xdotool)."""
         with self.lock:
@@ -318,20 +305,11 @@ class ZonePlayer:
 
     # ---------------------------------------------------------------- overlay
     def update_overlay(self):
-        """Draw label, tally border and 'NO SIGNAL' via MPV's OSD overlay (ASS)."""
+        """Draw label and 'NO SIGNAL' via MPV's OSD overlay (ASS)."""
         if not self.is_running():
             return
         w, h = self.geometry["width"], self.geometry["height"]
         events = []
-
-        color = TALLY_COLORS.get(self.tally)
-        if color:
-            t = max(4, int(min(w, h) * 0.015))
-            shape = (f"m 0 0 l {w} 0 l {w} {t} l 0 {t} "
-                     f"m 0 {h - t} l {w} {h - t} l {w} {h} l 0 {h} "
-                     f"m 0 {t} l {t} {t} l {t} {h - t} l 0 {h - t} "
-                     f"m {w - t} {t} l {w} {t} l {w} {h - t} l {w - t} {h - t}")
-            events.append(f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{color}\\1a&H00&\\p1}}{shape}{{\\p0}}")
 
         fs = max(14, int(h * 0.065))
         margin = max(6, int(fs * 0.5))

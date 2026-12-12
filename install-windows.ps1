@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File install-windows.ps1
 #
 # One-liner (downloads everything to %LOCALAPPDATA%\rpi-web-multiviewer):
-#   irm https://raw.githubusercontent.com/Felix2180/rpi-web-multiviewer/main/install-windows.ps1 | iex
+#   irm https://raw.githubusercontent.com/pilo1337/rpi-multiviewer/main/install-windows.ps1 | iex
 #
 # Options (file mode): -NoAutostart  -NoFirewall  -Port 5000
 # =============================================================================
@@ -16,7 +16,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoZip = "https://github.com/Felix2180/rpi-web-multiviewer/archive/refs/heads/main.zip"
+$RepoZip = "https://github.com/pilo1337/rpi-multiviewer/archive/refs/heads/main.zip"
 $AppName = "rpi-web-multiviewer"
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }

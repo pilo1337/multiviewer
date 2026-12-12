@@ -90,9 +90,6 @@ function bindUI() {
     ['z-x', 'z-y', 'z-w', 'z-h'].forEach((id) => ($(id).onchange = () => patch({ geometry: {
         x: +$('z-x').value, y: +$('z-y').value, width: +$('z-w').value, height: +$('z-h').value } })));
 
-    $('z-tally').querySelectorAll('button').forEach((b) =>
-        (b.onclick = () => run(() => apiClient.setTally(sel(), b.dataset.v))));
-
     $('z-play').onclick = () => run(async () => {
         const source = $('z-source').value.trim();
         if (!source) throw new Error('Enter a source first');
@@ -190,14 +187,13 @@ function renderTable() {
             <td class="dec">${decoderText(z.decoder)}</td>
             <td><span class="pill pill-${st}">${st}</span></td>
             <td><input type="radio" name="audio-follow" data-audio="${z.id}" ${z.audio ? 'checked' : ''}></td>
-            <td><button class="btn btn-icon tally-${z.tally}" data-tally="${z.id}" title="Cycle tally">${{ off: '–', preview: 'PVW', program: 'PGM', standby: 'STB' }[z.tally]}</button></td>
             <td class="row-actions">
                 <button class="btn btn-icon" data-play="${z.id}" title="Play">▶</button>
                 <button class="btn btn-icon" data-stop="${z.id}" title="Stop">⏹</button>
             </td></tr>`;
     }).join('');
     if (body._last !== rows) {
-        body.innerHTML = rows || '<tr><td colspan="8" class="muted">No tiles yet – pick a template or add a tile.</td></tr>';
+        body.innerHTML = rows || '<tr><td colspan="7" class="muted">No tiles yet – pick a template or add a tile.</td></tr>';
         body._last = rows;
         body.querySelectorAll('tr[data-id]').forEach((tr) => (tr.onclick = (e) => {
             if (e.target.closest('button,input')) return;
@@ -206,11 +202,6 @@ function renderTable() {
         body.querySelectorAll('[data-audio]').forEach((r) => (r.onchange = () => run(() => apiClient.audioFollow(+r.dataset.audio))));
         body.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => run(() => apiClient.playZone(+b.dataset.play))));
         body.querySelectorAll('[data-stop]').forEach((b) => (b.onclick = () => run(() => apiClient.stopZone(+b.dataset.stop))));
-        body.querySelectorAll('[data-tally]').forEach((b) => (b.onclick = () => {
-            const z = state.zones.find((x) => x.id === +b.dataset.tally);
-            const next = { off: 'preview', preview: 'program', program: 'off', standby: 'off' }[z.tally];
-            run(() => apiClient.setTally(z.id, next));
-        }));
     }
 }
 
@@ -247,7 +238,6 @@ function fillEditor(z, force) {
     }
     if (!canvas.busy) ['x', 'y', 'width', 'height'].forEach((k, i) =>
         setVal(['z-x', 'z-y', 'z-w', 'z-h'][i], z.geometry[k], force));
-    $('z-tally').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === z.tally));
     $('z-pause').textContent = z.status === 'paused' ? '▶ Resume' : '⏸';
     $('z-error').textContent = z.status === 'error' && z.error ? `⚠ ${z.error}` : '';
 }

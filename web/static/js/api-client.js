@@ -23,7 +23,6 @@ class APIClient {
     stopZone(id)                { return this.post(`/api/zones/${id}/stop`); }
     pauseZone(id)               { return this.post(`/api/zones/${id}/pause`); }
     setVolume(id, volume)       { return this.post(`/api/zones/${id}/volume`, { volume }); }
-    setTally(id, state)         { return this.post(`/api/zones/${id}/tally`, { state }); }
     moveLayer(id, direction)    { return this.post(`/api/zones/${id}/layer`, { direction }); }
 
     // presets

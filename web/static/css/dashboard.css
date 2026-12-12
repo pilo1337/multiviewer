@@ -537,9 +537,6 @@ body {
 .pill-playing { background: rgba(16,185,129,0.25); color: #6ee7b7; }
 .pill-paused { background: rgba(245,158,11,0.25); color: #fcd34d; }
 .pill-error, .pill-lost, .pill-reconnecting { background: rgba(239,68,68,0.25); color: #fca5a5; }
-.zone-table .btn-icon.tally-program { background: var(--danger); color: #fff; }
-.zone-table .btn-icon.tally-preview { background: #16a34a; color: #fff; }
-.zone-table .btn-icon.tally-standby { background: var(--warning); color: #000; }
 .zone-table .btn-icon { background: var(--bg-input); color: var(--text); min-width: 34px; }
 #zone-editor .geometry-grid { grid-template-columns: repeat(4, 1fr); }
 

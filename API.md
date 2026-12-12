@@ -11,7 +11,7 @@ Errors return `{"error": "..."}` with status 400/404/500.
   "geometry": {"x": 4, "y": 4, "width": 954, "height": 534},
   "volume": 50, "loop": true, "audio": true,
   "show_label": true, "label_position": "bottom-left",
-  "tally": "off", "low_latency": true, "low_cpu": false, "autoplay": true,
+  "low_latency": true, "low_cpu": false, "autoplay": true,
   "status": "playing", "health": "ok", "position": 12.3, "duration": 0,
   "is_stream": true, "error": null, "pid": 1234
 }
@@ -19,7 +19,6 @@ Errors return `{"error": "..."}` with status 400/404/500.
 
 - `status`: `stopped | starting | playing | paused | error`
 - `health`: `idle | ok | reconnecting | lost`
-- `tally`: `off | preview | program | standby`
 - `label_position`: `top-left | top-center | top-right | bottom-left | bottom-center | bottom-right`
 - `source`: file name from the upload folder, absolute path, `rtsp:// srt:// udp:// rtp:// rtmp:// http(s):// av://` URL, or `testpattern | testpattern-bars | testpattern-motion | black`
 
@@ -51,7 +50,6 @@ Errors return `{"error": "..."}` with status 400/404/500.
 | POST | `/api/zones/<id>/seek` | `{"position": 30}` or `{"seconds": -10}` |
 | POST | `/api/zones/<id>/volume` | `{"volume": 0-100}` |
 | POST | `/api/zones/<id>/geometry` | `{"x","y","width","height"}` |
-| POST | `/api/zones/<id>/tally` | `{"state": "program"}` |
 | POST | `/api/zones/<id>/layer` | `{"direction": "top|bottom|up|down"}` |
 | POST | `/api/zones/<id>/renumber` | `{"id": 3}`: new ID; if 3 is taken, the two zones swap IDs. A running feed keeps playing |
 | POST | `/api/zones/renumber-by-position` | –: renumber all zones 1..n from top-left to bottom-right |
@@ -63,7 +61,6 @@ Errors return `{"error": "..."}` with status 400/404/500.
 | POST | `/api/play-all` | – (starts every zone with a source) |
 | POST | `/api/stop-all` | – |
 | POST | `/api/audio` | `{"zone": 3}` (audio follow) or `{"zone": null}` (mute all) |
-| POST | `/api/tally` | `{"program": 3, "preview": 1}` (others → off) or `{"1": "program", "4": "standby"}` |
 | POST | `/api/layout/template` | `{"template": "2x2", "gap": 4}` or `{"cols": 3, "rows": 2, "gap": 4}` |
 | GET | `/api/layout` | – export current layout (zones without runtime state) |
 | POST | `/api/layout` | layout object (same format as GET), `"autoplay": true` |
@@ -94,15 +91,3 @@ Errors return `{"error": "..."}` with status 400/404/500.
 | GET | `/api/files` | list uploads |
 | POST | `/api/upload` | multipart field `file` |
 | DELETE | `/api/files/<name>` | |
-
-## Legacy single-zone endpoints
-
-Kept for existing Node-RED flows. They act on `?zone=<id>` (or `"zone"` in the body), otherwise on the first zone (created fullscreen if none exists):
-`POST /api/play`, `/api/stop` (without zone = stop all), `/api/pause`, `/api/geometry`, `/api/volume`.
-
-## Node-RED example: tally from a switcher
-
-```
-[http request] POST http://pi:5000/api/tally
-msg.payload = {"program": msg.pgm, "preview": msg.pvw}
-```

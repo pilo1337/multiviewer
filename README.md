@@ -1,11 +1,12 @@
-# rpi-web-multiviewer
+# rpi-multiviewer
 
-**Repo:** https://github.com/Felix2180/rpi-web-multiviewer
+Schlanke Variante von [Felix2180/rpi-web-multiviewer](https://github.com/Felix2180/rpi-web-multiviewer) (MIT) für den Einsatz mit Wallcontrol und dem Pi-Netboot.
+Entfernt gegenüber dem Original: Tally-Rahmen und die alten Single-Zone-Endpunkte (`/api/play`, `/api/stop`, `/api/pause`, `/api/geometry`, `/api/volume`).
 
 Web-gesteuerter Multiviewer für Raspberry Pi 5, Pi 4 und Windows auf Basis von
 [raspberry-pi-single-zone-video-player](https://github.com/keep-on-walking/raspberry-pi-single-zone-video-player).
 Statt einer Videozone gibt es beliebig viele **Kacheln**. Jede Kachel ist ein eigener mpv-Prozess
-mit eigener Quelle, eigenem Label, Tally-Rahmen und eigenem Watchdog.
+mit eigener Quelle, eigenem Label und eigenem Watchdog.
 
 ## Features
 
@@ -13,13 +14,11 @@ mit eigener Quelle, eigenem Label, Tally-Rahmen und eigenem Watchdog.
 - **Vorlagen**: `1`, `2x1`, `1x2`, `2x2`, `3x2`, `3x3`, `4x4`, `1+3`, `1+5`, `1+7`, `2+8` sowie ein frei wählbares Raster (bis 8×8) mit Abstand (Gap)
 - **Quellen pro Kachel**: lokale Dateien, `rtsp://`, `srt://`, `udp://`, `rtmp://`, `http(s)://` (HLS), Testbilder (`testpattern`, `testpattern-motion`, `black`)
 - **Label/UMD** pro Kachel (6 Positionen), eingeblendet über das OSD von mpv
-- **Tally-Rahmen**: PGM (rot), PVW (grün), STBY (gelb), steuerbar per API (z. B. aus Node-RED/Companion)
 - **Audio-Follow**: immer nur eine Kachel ist hörbar, umschaltbar
 - **Watchdog pro Kachel**: erkennt abgestürzte oder eingefrorene Streams, reconnectet mit Backoff und blendet „RECONNECTING / NO SIGNAL“ ein. Die anderen Kacheln laufen unbeeinflusst weiter.
-- **Layout-Presets** speichern Geometrie, Quellen, Labels, Tally und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
+- **Layout-Presets** speichern Geometrie, Quellen, Labels und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
 - **Boot-Verhalten**: Das als ⭐ markierte Preset wird beim Start geladen; ohne Default-Preset wird der letzte Zustand wiederhergestellt.
 - **Low latency** (für Live-Streams) und **Low CPU** (Loopfilter überspringen, Frames droppen) pro Kachel
-- **Kompatibel** mit den alten Single-Zone-Endpunkten (`/api/play`, `/api/stop`, `/api/geometry` …), die auf die erste Kachel bzw. `?zone=<id>` wirken
 
 ## Installation
 
@@ -28,14 +27,14 @@ Voraussetzung: Raspberry Pi OS Lite (64-bit), frisch aufgesetzt, Netzwerkverbind
 **Einzeiler** (per SSH auf dem Pi):
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Felix2180/rpi-web-multiviewer/main/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/pilo1337/rpi-multiviewer/main/install.sh | sudo bash
 ```
 
 **Oder manuell:**
 
 ```bash
-git clone https://github.com/Felix2180/rpi-web-multiviewer.git
-cd rpi-web-multiviewer
+git clone https://github.com/pilo1337/rpi-multiviewer.git
+cd rpi-multiviewer
 sudo bash install.sh
 sudo reboot
 ```
@@ -50,10 +49,10 @@ mpv-Fenster. Der Multiviewer belegt den gewählten Monitor komplett und liegt ü
 **Einzeiler** (PowerShell, kein Admin nötig):
 
 ```powershell
-irm https://raw.githubusercontent.com/Felix2180/rpi-web-multiviewer/main/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/pilo1337/rpi-multiviewer/main/install-windows.ps1 | iex
 ```
 
-**Oder manuell:** Repo als ZIP herunterladen ([main.zip](https://github.com/Felix2180/rpi-web-multiviewer/archive/refs/heads/main.zip)),
+**Oder manuell:** Repo als ZIP herunterladen ([main.zip](https://github.com/pilo1337/rpi-multiviewer/archive/refs/heads/main.zip)),
 entpacken, dann im Ordner:
 
 ```powershell
@@ -90,7 +89,7 @@ Unterschiede zum Pi:
 ### Update
 
 ```bash
-cd rpi-web-multiviewer
+cd rpi-multiviewer
 git pull
 sudo bash install.sh
 sudo reboot
@@ -112,7 +111,7 @@ Neu gegenüber dem Original:
 1. Vorlage wählen (z. B. `2x2`), oder per **＋ Add tile** einzeln Kacheln anlegen
 2. Kachel anklicken → rechts Name und Quelle eintragen → **▶ Play**
 3. Kacheln ziehen oder Ecken greifen. Die Änderung wird beim Loslassen übernommen. Snap 4/8/20 px.
-4. Tally, Audio-Follow, Label-Position und Low-Latency/Low-CPU pro Kachel einstellen
+4. Audio-Follow, Label-Position und Low-Latency/Low-CPU pro Kachel einstellen
 5. **Layout preset** speichern, mit ☆ als Boot-Layout markieren
 
 **Kachel-IDs** (über sie spricht die API die Kacheln an) bleiben stabil: Neue Kacheln bekommen immer die kleinste freie ID,
@@ -179,7 +178,7 @@ zeigt CPU-Last, Temperatur, freien RAM sowie Unterspannung/Drosselung (`vcgencmd
 
 | Key | Default | Bedeutung |
 |---|---|---|
-| `vo` | `xv` | Video-Output. `gpu` liefert schärfere Labels und Tally-Rahmen (das OSD wird bei `xv` mit dem Video skaliert), ausprobieren |
+| `vo` | `xv` | Video-Output. `gpu` liefert schärfere Labels (das OSD wird bei `xv` mit dem Video skaliert), ausprobieren |
 | `hwdec` | `auto` | Hardware-Dekodierung |
 | `decoder_threads` | `2` | Software-Decoder-Threads **pro Kachel** |
 | `stretch` | `true` | `true` = Bild füllt die Kachel, `false` = Letterbox innerhalb der Kachel |
@@ -203,9 +202,6 @@ curl -X POST http://pi:5000/api/layout/template -H 'Content-Type: application/js
 # Kachel 1 mit Kamera starten
 curl -X POST http://pi:5000/api/zones/1/play -H 'Content-Type: application/json' \
      -d '{"source":"rtsp://admin:pw@10.0.0.11:554/stream2","name":"CAM 1"}'
-
-# Tally: Kachel 3 PGM, Kachel 1 PVW (alle anderen aus)
-curl -X POST http://pi:5000/api/tally -H 'Content-Type: application/json' -d '{"program":3,"preview":1}'
 
 # Audio auf Kachel 2
 curl -X POST http://pi:5000/api/audio -H 'Content-Type: application/json' -d '{"zone":2}'
@@ -246,7 +242,7 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 
 ## Issues & Beiträge
 
-Fehler und Wünsche bitte als Issue: https://github.com/Felix2180/rpi-web-multiviewer/issues
+Fehler und Wünsche bitte als Issue: https://github.com/pilo1337/rpi-multiviewer/issues
 
 ## Lizenz
 

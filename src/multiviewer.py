@@ -155,7 +155,6 @@ class Multiviewer:
 
         geometry = data.pop("geometry", None)
         audio = data.pop("audio", None)
-        tally = data.pop("tally", None)
         volume = data.pop("volume", None)
         zone.apply_config({k: v for k, v in data.items() if k in ZonePlayer.CONFIG_KEYS})
 
@@ -166,8 +165,6 @@ class Multiviewer:
                 self.set_audio_follow(zone.id)
             else:
                 zone.set_audio(False)
-        if tally is not None:
-            zone.set_tally(tally)
         if volume is not None:
             zone.set_volume(volume)
 
@@ -247,12 +244,6 @@ class Multiviewer:
             if target:
                 target.set_audio(True)
             self.save_state()
-
-    def set_tally(self, mapping):
-        """mapping: {zone_id: 'program'|'preview'|'standby'|'off'}"""
-        for zid, state in mapping.items():
-            self.get(zid).set_tally(state)
-        self.save_state()
 
     # ------------------------------------------------------------ layout
     def _cells_to_geometry(self, cols, rows, cells, gap):
@@ -373,9 +364,8 @@ class Multiviewer:
                     z.set_id(c["id"])
                 g = c.get("geometry", z.geometry)
                 z.apply_config({k: v for k, v in c.items()
-                                if k not in ("id", "geometry", "audio", "tally", "autoplay")})
+                                if k not in ("id", "geometry", "audio", "autoplay")})
                 z.set_geometry(g["x"], g["y"], g["width"], g["height"])
-                z.set_tally(c.get("tally", "off"))
                 z.set_audio(c.get("audio", False))
                 if source_changed and z.is_running():
                     z.stop()

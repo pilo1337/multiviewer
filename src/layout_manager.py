@@ -2,7 +2,7 @@
 """
 Layout presets for the multiviewer.
 A preset stores the complete picture: every zone with geometry, source, label,
-tally, audio flag and stream options.
+audio flag and stream options.
 """
 
 import json
