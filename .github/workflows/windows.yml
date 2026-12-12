@@ -102,4 +102,13 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME "rpi-multiviewer-windows-$env:VERSION.zip" --title $env:GITHUB_REF_NAME --generate-notes
+        run: |
+          $zip = "rpi-multiviewer-windows-$env:VERSION.zip"
+          # Release schon vorhanden (z. B. im Browser über "Draft a new release" angelegt)? Dann nur die ZIP anhängen.
+          gh release view $env:GITHUB_REF_NAME 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $zip --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --generate-notes
+          }
+          $global:LASTEXITCODE = 0
