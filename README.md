@@ -26,14 +26,14 @@ Voraussetzung: Raspberry Pi OS Lite (64-bit), frisch aufgesetzt, Netzwerkverbind
 **Einzeiler** (per SSH auf dem Pi):
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/pilo1337/rpi-multiviewer/main/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/pilo1337/multiviewer/main/install.sh | sudo bash
 ```
 
 **Oder manuell:**
 
 ```bash
-git clone https://github.com/pilo1337/rpi-multiviewer.git
-cd rpi-multiviewer
+git clone https://github.com/pilo1337/multiviewer.git
+cd multiviewer
 sudo bash install.sh
 sudo reboot
 ```
@@ -92,7 +92,7 @@ dann `python src\video_controller.py`.
 ### Update
 
 ```bash
-cd rpi-multiviewer
+cd multiviewer
 git pull
 sudo bash install.sh
 sudo reboot
@@ -244,7 +244,7 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 
 ## Issues & Beiträge
 
-Fehler und Wünsche bitte als Issue: https://github.com/pilo1337/rpi-multiviewer/issues
+Fehler und Wünsche bitte als Issue: https://github.com/pilo1337/multiviewer/issues
 
 ## Lizenz
 

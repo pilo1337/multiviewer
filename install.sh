@@ -10,7 +10,7 @@
 
 set -e
 
-REPO_URL="https://github.com/pilo1337/rpi-multiviewer.git"
+REPO_URL="https://github.com/pilo1337/multiviewer.git"
 
 # -----------------------------------------------------------------------------
 # Bootstrap: when run via "curl ... | sudo bash" there are no project files next
