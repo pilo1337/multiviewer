@@ -1,9 +1,10 @@
 # Multiviewer
 
-Schlanke Variante von [Felix2180/rpi-web-multiviewer](https://github.com/Felix2180/rpi-web-multiviewer) (MIT) für den Einsatz mit Wallcontrol und dem Pi-Netboot.
+Schlanke Variante von [Felix2180/rpi-web-multiviewer](https://github.com/Felix2180/rpi-web-multiviewer) (MIT) für den Einsatz mit Wallcontrol,
+auf den Pis im Netboot sowie auf Windows- und Linux-PCs.
 Entfernt gegenüber dem Original: Tally-Rahmen, Label-Einblendung und die alten Single-Zone-Endpunkte (`/api/play`, `/api/stop`, `/api/pause`, `/api/geometry`, `/api/volume`).
 
-Web-gesteuerter Multiviewer für Raspberry Pi 5, Pi 4 und Windows auf Basis von
+Web-gesteuerter Multiviewer für Raspberry Pi 5, Pi 4, Linux-PCs (Debian/Ubuntu, Fedora, openSUSE) und Windows 10/11 auf Basis von
 [raspberry-pi-single-zone-video-player](https://github.com/keep-on-walking/raspberry-pi-single-zone-video-player).
 Statt einer Videozone gibt es beliebig viele **Kacheln**. Jede Kachel ist ein eigener mpv-Prozess
 mit eigener Quelle und eigenem Watchdog.
@@ -18,6 +19,8 @@ mit eigener Quelle und eigenem Watchdog.
 - **Layout-Presets** speichern Geometrie, Quellen, Namen und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
 - **Boot-Verhalten**: Das als ⭐ markierte Preset wird beim Start geladen; ohne Default-Preset wird der letzte Zustand wiederhergestellt.
 - **Low latency** (für Live-Streams) und **Low CPU** (Loopfilter überspringen, Frames droppen) pro Kachel
+- **Pakete** für Linux (`.deb`, `.rpm`, Kiosk- oder Desktop-Betrieb) und Windows (ZIP mit `multiviewer.exe`, ohne Python-Installation), gebaut von GitHub Actions
+- **Nur eine Instanz**: Ein weiterer Start öffnet die Web-UI. Beenden unter Windows über das Tray-Symbol, unter Linux über das Anwendungsmenü bzw. `multiviewer --quit`
 
 ## Installation
 
@@ -139,6 +142,20 @@ Neu gegenüber dem Original:
 - `xdotool` ist Abhängigkeit (Kacheln ohne Neustart verschieben)
 - der X-Server startet mit `-s 0 -dpms`, damit der Bildschirm nicht nach 10 Minuten schwarz wird
 
+### Releases
+
+Ein Release entsteht über ein Tag `v*` (GitHub → Releases → *Draft a new release* → Tag z. B. `v1.2.0` → *Publish*).
+Die Workflows hängen dann an:
+
+| Datei | Für |
+|---|---|
+| `multiviewer-windows-v1.2.0.zip` | Windows |
+| `multiviewer_1.2.0_all.deb`, `multiviewer_all.deb` | Debian/Ubuntu/Raspberry Pi OS |
+| `multiviewer-1.2.0-1.noarch.rpm`, `multiviewer.noarch.rpm` | Fedora/RHEL/openSUSE |
+
+Die Namen ohne Versionsnummer nutzt `install.sh` (immer das neueste Release). Ohne Tag gibt es die Pakete jedes Builds als
+Artefakt unter Actions („Windows-Paket“, „Linux-Pakete“).
+
 ## Bedienung
 
 1. Vorlage wählen (z. B. `2x2`), oder per **＋ Add tile** einzeln Kacheln anlegen
@@ -246,6 +263,7 @@ curl -X POST http://pi:5000/api/presets/Show%20A/load
 ## Troubleshooting
 
 ```bash
+multiviewer-setup status                           # Version, Betriebsart, Dienste
 sudo systemctl status x11-server video-player
 tail -f /opt/rpi-video-player/logs/app.log        # inkl. "Watchdog: zone X ... restart"
 DISPLAY=:1 xdotool search --name '^mvzone-'        # laufende Kachel-Fenster
@@ -259,19 +277,41 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 
 ## Dateistruktur
 
+Installiert (Linux):
+
 ```
-/opt/rpi-video-player/
+/opt/rpi-video-player/            # Pfad wie im Original (pi-netboot baut darauf auf)
 ├── src/
-│   ├── video_controller.py   # Flask-API + Startlogik
-│   ├── multiviewer.py        # Kachel-Verwaltung, Vorlagen, Watchdog, Persistenz
-│   ├── zone_player.py        # ein mpv-Prozess pro Kachel (IPC, Overlay, xdotool)
-│   └── layout_manager.py     # Layout-Presets
-├── web/                      # Dashboard
+│   ├── video_controller.py       # Flask-API + Startlogik, nur eine Instanz
+│   ├── multiviewer.py            # Kachel-Verwaltung, Vorlagen, Watchdog, Persistenz
+│   ├── zone_player.py            # ein mpv-Prozess pro Kachel (IPC, Overlay, xdotool)
+│   ├── layout_manager.py         # Layout-Presets
+│   ├── platform_support.py       # Unterschiede Linux/Windows (IPC, Fenster, Monitore, Einzelinstanz)
+│   └── tray.py                   # Tray-Symbol (nur Windows)
+├── web/                          # Dashboard
 ├── version.txt
-├── config/                   # Desktop-Betrieb: ~/.local/share/multiviewer/config
-│   ├── state.json            # letzter Zustand (Resume nach Reboot)
-│   └── layouts.json          # Presets
-└── data/videos/              # Uploads
+├── config/                       # Desktop-Betrieb: ~/.local/share/multiviewer/config
+│   ├── state.json                # letzter Zustand (Resume nach Reboot)
+│   └── layouts.json              # Presets
+├── data/videos/                  # Uploads
+└── logs/                         # app.log, error.log, multiviewer.pid
+/usr/bin/multiviewer              # Start im Desktop-Betrieb, --quit
+/usr/bin/multiviewer-setup        # Betriebsart: kiosk | desktop | status
+/usr/lib/systemd/system/          # x11-server.service, video-player.service, video-player.timer
+/etc/default/multiviewer          # Kiosk: Port, Ausgang, Auflösung
+/usr/share/applications/          # Menüeinträge „Multiviewer“, „Multiviewer beenden“
+```
+
+Windows: alles in `C:\multiviewer` (`multiviewer.exe`, `_internal\`, `mpv\`, `config\`, `data\`, `logs\`).
+
+Im Repo:
+
+```
+src/, web/                        # Programm (für alle Plattformen gleich)
+linux/                            # Paketbeschreibung (nfpm.yaml), multiviewer-setup, systemd-Units, Paketskripte
+windows/                          # install.ps1, starten.bat, stoppen.bat, log-anzeigen.bat
+install.sh                        # Einzeiler für Linux: Paket vom neuesten Release installieren
+.github/workflows/                # linux.yml (Pakete + Installationstests), windows.yml (EXE + Selbsttest)
 ```
 
 ## Issues & Beiträge
