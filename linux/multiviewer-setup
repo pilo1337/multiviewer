@@ -28,6 +28,19 @@ die()   { printf '\033[31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
 run()   { if (( DRY )); then echo "    [dry-run] $*"; else "$@"; fi; }
 have()  { command -v "$1" >/dev/null 2>&1; }
 systemd_running() { [[ -d /run/systemd/system ]]; }
+# Aktivieren/Deaktivieren auch ohne laufendes systemd (Container, chroot beim Image-Bau)
+unit_enabled() { compgen -G "/etc/systemd/system/*.wants/$1" >/dev/null; }
+unit_enable() {   # unit target
+    run systemctl enable "$1" >/dev/null 2>&1 || true
+    if (( ! DRY )) && ! unit_enabled "$1"; then
+        mkdir -p "/etc/systemd/system/$2.wants"
+        ln -sf "/usr/lib/systemd/system/$1" "/etc/systemd/system/$2.wants/$1"
+    fi
+}
+unit_disable() {
+    run systemctl disable "$1" >/dev/null 2>&1 || true
+    (( DRY )) || rm -f /etc/systemd/system/*.wants/"$1"
+}
 need_root() { (( EUID == 0 )) || die "Bitte mit sudo aufrufen: sudo multiviewer-setup $*"; }
 
 usage() { sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
@@ -80,7 +93,8 @@ kiosk() {
 
     if (( off )); then
         info "Kiosk-Betrieb ausschalten"
-        run systemctl disable x11-server.service video-player.timer
+        unit_disable x11-server.service
+        unit_disable video-player.timer
         systemd_running && run systemctl stop video-player.timer video-player.service x11-server.service || true
         ok "Dienste deaktiviert. Presets und Videos in $APP bleiben erhalten."
         return 0
@@ -151,7 +165,9 @@ EOF
     [[ -n $output ]] && set_default MV_OUTPUT "$output"
     [[ -n $mode ]]   && set_default MV_MODE "$mode"
     systemd_running && run systemctl daemon-reload
-    run systemctl enable x11-server.service video-player.timer
+    if (( DRY )); then echo "    [dry-run] systemctl enable x11-server.service video-player.timer"; fi
+    unit_enable x11-server.service multi-user.target
+    unit_enable video-player.timer timers.target
     ok "x11-server.service und video-player.timer aktiviert"
     if [[ -n $(find /etc/xdg/autostart /home/*/.config/autostart -name multiviewer.desktop 2>/dev/null) ]]; then
         warn "Es gibt zusätzlich einen Desktop-Autostart. Beides zugleich belegt denselben Port."
@@ -199,7 +215,7 @@ desktop() {
         echo "X-GNOME-Autostart-enabled=true" >> "$dir/multiviewer.desktop"
     fi
     ok "startet bei der nächsten Anmeldung"
-    if systemctl is-enabled --quiet x11-server.service 2>/dev/null; then
+    if unit_enabled x11-server.service; then
         warn "Der Kiosk-Betrieb ist ebenfalls aktiv. Ausschalten: sudo multiviewer-setup kiosk --off"
     fi
     if [[ ${XDG_SESSION_TYPE:-} == wayland || -n ${WAYLAND_DISPLAY:-} ]]; then
