@@ -1,0 +1,9 @@
+[Unit]
+Description=Multiviewer 10 s nach dem Booten starten
+After=x11-server.service
+
+[Timer]
+OnBootSec=10s
+
+[Install]
+WantedBy=timers.target

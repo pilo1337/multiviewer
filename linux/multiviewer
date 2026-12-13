@@ -1,0 +1,13 @@
+#!/bin/sh
+# Multiviewer in der Desktop-Sitzung starten (Anwendungsmenü, Autostart, Terminal).
+#   multiviewer [--port N]   starten; läuft er schon, nur die Web-UI öffnen
+#   multiviewer --quit       laufende Instanz beenden
+# Im Kiosk-Betrieb startet systemd das Programm direkt (video-player.service), nicht über dieses Skript.
+APP=/opt/rpi-video-player
+
+# Desktop: Presets, Videos und Logs pro Benutzer
+: "${MV_BASE_DIR:=${XDG_DATA_HOME:-$HOME/.local/share}/multiviewer}"
+: "${MV_DESKTOP:=1}"
+export MV_BASE_DIR MV_DESKTOP
+
+exec /usr/bin/python3 "$APP/src/video_controller.py" "$@"

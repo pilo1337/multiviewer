@@ -21,24 +21,56 @@ mit eigener Quelle und eigenem Watchdog.
 
 ## Installation
 
-Voraussetzung: Raspberry Pi OS Lite (64-bit), frisch aufgesetzt, Netzwerkverbindung.
+### Linux (Raspberry Pi, Netboot, PCs)
 
-**Einzeiler** (per SSH auf dem Pi):
+Es gibt ein Paket für alle gängigen Distributionen: `.deb` (Raspberry Pi OS, Debian, Ubuntu, Mint) und `.rpm`
+(Fedora, RHEL-Familie, openSUSE). Es ist architekturunabhängig (Pi und PC), Flask, mpv usw. kommen als Abhängigkeiten
+aus der Distribution. Kein venv, kein pip. GitHub Actions baut und testet die Pakete (Debian 13, Ubuntu 24.04, Fedora),
+bei einem Tag `v*` hängen sie am Release.
+
+**Einzeiler** (Pi oder PC ohne Desktop, Kiosk-Betrieb):
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/pilo1337/multiviewer/main/install.sh | sudo bash
 ```
 
-**Oder manuell:**
+`install.sh` lädt das Paket vom neuesten Release, installiert es und richtet den Kiosk-Betrieb ein. Optionen:
+`... | sudo bash -s -- --user pi --output HDMI-2` (an `multiviewer-setup kiosk` weitergereicht),
+`--desktop` (Desktop-Betrieb für den aufrufenden Benutzer), `--no-setup` (nur installieren bzw. aktualisieren).
+
+**Oder das Paket von der Release-Seite direkt:**
 
 ```bash
-git clone https://github.com/pilo1337/multiviewer.git
-cd multiviewer
-sudo bash install.sh
-sudo reboot
+sudo apt install ./multiviewer_1.2.0_all.deb        # Debian/Ubuntu/Raspberry Pi OS
+sudo dnf install ./multiviewer-1.2.0-1.noarch.rpm   # Fedora/RHEL (mpv aus RPM Fusion bzw. EPEL)
 ```
 
-Danach `http://<pi-ip>:5000` öffnen. Der Bildschirm bleibt schwarz, bis eine Kachel läuft.
+Danach die Betriebsart festlegen:
+
+| Betriebsart | Befehl | Wofür |
+|---|---|---|
+| **Kiosk** | `sudo multiviewer-setup kiosk [--user NAME] [--port N] [--output HDMI-1] [--mode 1920x1080] [--start]` | Pi, Netboot, Rechner ohne Desktop. Eigener X-Server als Dienst (`x11-server.service`, `video-player.timer`), Start beim Booten, Benutzer `videoplayer` (wird bei Bedarf angelegt) |
+| **Desktop** | `multiviewer-setup desktop` (als Benutzer, ohne sudo) | Linux-PC mit Desktop. Start bei der Anmeldung, Daten unter `~/.local/share/multiviewer` |
+
+- Kiosk ausschalten: `sudo multiviewer-setup kiosk --off`, Desktop-Autostart aus: `multiviewer-setup desktop --off`.
+  Stand anzeigen: `multiviewer-setup status`.
+- Kiosk-Einstellungen (Port, Ausgang, Auflösung) stehen in `/etc/default/multiviewer` und bleiben bei Updates erhalten.
+- Desktop: Im Anwendungsmenü gibt es **Multiviewer** (starten bzw., wenn er schon läuft, Web-UI öffnen) und
+  **Multiviewer beenden**. Im Terminal: `multiviewer`, `multiviewer --quit`.
+- Wayland-Sitzungen: Die Kacheln laufen als XWayland-Fenster (`--gpu-context=x11egl`). Ob der Compositor sie an
+  die gewünschte Stelle lässt, hängt vom Desktop ab; im Zweifel bei der Anmeldung eine X11-Sitzung wählen.
+- Kiosk unter Fedora/openSUSE: Ohne den Debian-Wrapper `Xorg.wrap` läuft der X-Server als root (Drop-in
+  `10-root.conf`), der Multiviewer selbst weiter als normaler Benutzer.
+
+Danach `http://<ip>:5000` öffnen. Der Bildschirm bleibt schwarz, bis eine Kachel läuft.
+
+**Übernahme einer älteren Installation** (altes `install.sh` mit venv): Das Paket erkennt sie, übernimmt Benutzer
+und Aktivierung der Dienste und verschiebt die alten Unit-Dateien und das venv nach `/var/backups/multiviewer/`.
+Pfade und Dienstnamen sind gleich geblieben (`/opt/rpi-video-player`, `x11-server`, `video-player`), Presets,
+Zustand und Videos bleiben.
+
+**Netboot-Master:** Einzeiler auf dem Master ausführen (aktiviert die Dienste, startet sie aber nicht), dann
+einfrieren und ausrollen.
 
 ### Windows
 
@@ -97,22 +129,14 @@ dann `python src\video_controller.py`.
 
 ### Update
 
-```bash
-cd multiviewer
-git pull
-sudo bash install.sh
-sudo reboot
-```
+- **Linux:** Einzeiler erneut ausführen (oder `apt install ./multiviewer_<neu>_all.deb` bzw. `dnf install ...`).
+  Ein laufender Kiosk-Dienst startet mit der neuen Version neu.
+- **Windows:** `install.ps1` aus dem neuen Paket ausführen.
 
 Zustand (`config/state.json`), Presets (`config/layouts.json`) und hochgeladene Videos bleiben beim Update erhalten.
 
-Das Upgrade über eine bestehende Single-Zone-Installation funktioniert (gleiche Pfade unter `/opt/rpi-video-player`).
-Der Installer entfernt dabei den alten `stream-watchdog`-Dienst. Der hat bei jedem Neustart **alle** mpv-Prozesse beendet
-und würde den Multiviewer komplett abschießen. Alte Geometrie-Presets (`presets.json`) werden nicht übernommen,
-die neuen Layouts liegen in `config/layouts.json`.
-
 Neu gegenüber dem Original:
-- `xdotool` wird installiert (Kacheln ohne Neustart verschieben)
+- `xdotool` ist Abhängigkeit (Kacheln ohne Neustart verschieben)
 - der X-Server startet mit `-s 0 -dpms`, damit der Bildschirm nicht nach 10 Minuten schwarz wird
 
 ## Bedienung
@@ -230,6 +254,7 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 
 - **Kachel bleibt schwarz:** Quelle prüfen mit `DISPLAY=:1 mpv <url>`. Bei RTSP Benutzer/Passwort in der URL kontrollieren.
 - **Verschieben startet den Feed neu:** `xdotool` fehlt (`sudo apt install xdotool`).
+- **Desktop: Start ohne Reaktion:** Läuft schon eine Instanz, öffnet ein weiterer Start nur die Web-UI. Log: `~/.local/share/multiviewer/logs/app.log`.
 - **Kacheln überlagern sich falsch:** Mit „⬆ Front“ / „⬇ Back“ die Stapelreihenfolge ändern (wichtig für Bild-in-Bild).
 
 ## Dateistruktur
@@ -242,7 +267,8 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 │   ├── zone_player.py        # ein mpv-Prozess pro Kachel (IPC, Overlay, xdotool)
 │   └── layout_manager.py     # Layout-Presets
 ├── web/                      # Dashboard
-├── config/
+├── version.txt
+├── config/                   # Desktop-Betrieb: ~/.local/share/multiviewer/config
 │   ├── state.json            # letzter Zustand (Resume nach Reboot)
 │   └── layouts.json          # Presets
 └── data/videos/              # Uploads

@@ -1,0 +1,96 @@
+# Paketbeschreibung für nFPM (https://nfpm.goreleaser.com): ein Paket für .deb und .rpm.
+# Gebaut von .github/workflows/linux.yml. MV_VERSION kommt aus dem Tag (v1.2.0 -> 1.2.0).
+# build/ (Symbol, version.txt) erzeugt der Workflow vorher.
+name: multiviewer
+arch: all
+platform: linux
+version: ${MV_VERSION}
+version_schema: semver
+release: "1"
+section: video
+priority: optional
+maintainer: pilo1337 <pilo1337@users.noreply.github.com>
+vendor: pilo1337
+homepage: https://github.com/pilo1337/multiviewer
+license: MIT
+description: |
+  Multiviewer: mehrere Videoquellen (Streams, Dateien) als Kacheln auf einem Bildschirm,
+  gesteuert über Web-UI und HTTP-API. Jede Kachel ist ein eigenes mpv-Fenster.
+  Betriebsart nach der Installation: multiviewer-setup kiosk | desktop
+
+depends:
+  - python3
+  - mpv
+  - xdotool
+
+overrides:
+  deb:
+    depends:
+      - python3
+      - python3-flask
+      - python3-psutil
+      - mpv
+      - xdotool
+      - x11-xserver-utils
+    recommends:
+      - xserver-xorg
+      - xserver-xorg-legacy
+      - xinit
+      - unclutter
+  rpm:
+    depends:
+      - python3
+      - python3dist(flask)
+      - python3dist(psutil)
+      - mpv
+      - xdotool
+      - /usr/bin/xrandr
+    recommends:
+      - xorg-x11-server-Xorg
+
+contents:
+  # Programm (Pfad wie bisher, darauf bauen pi-netboot und bestehende Installationen auf)
+  - src: ./src/*.py
+    dst: /opt/rpi-video-player/src/
+  - src: ./web/templates
+    dst: /opt/rpi-video-player/web/templates
+  - src: ./web/static
+    dst: /opt/rpi-video-player/web/static
+  - src: ./build/version.txt
+    dst: /opt/rpi-video-player/version.txt
+
+  - src: ./linux/multiviewer
+    dst: /usr/bin/multiviewer
+    file_info: { mode: 0755 }
+  - src: ./linux/multiviewer-setup
+    dst: /usr/bin/multiviewer-setup
+    file_info: { mode: 0755 }
+
+  # Kiosk-Betrieb (multiviewer-setup kiosk aktiviert sie)
+  - src: ./linux/systemd/x11-server.service
+    dst: /usr/lib/systemd/system/x11-server.service
+  - src: ./linux/systemd/video-player.service
+    dst: /usr/lib/systemd/system/video-player.service
+  - src: ./linux/systemd/video-player.timer
+    dst: /usr/lib/systemd/system/video-player.timer
+  - src: ./linux/default
+    dst: /etc/default/multiviewer
+    type: config|noreplace
+
+  # Desktop-Betrieb
+  - src: ./linux/multiviewer.desktop
+    dst: /usr/share/applications/multiviewer.desktop
+  - src: ./linux/multiviewer-quit.desktop
+    dst: /usr/share/applications/multiviewer-quit.desktop
+  - src: ./build/multiviewer.png
+    dst: /usr/share/icons/hicolor/256x256/apps/multiviewer.png
+
+  - src: ./LICENSE
+    dst: /usr/share/doc/multiviewer/copyright
+  - src: ./API.md
+    dst: /usr/share/doc/multiviewer/API.md
+
+scripts:
+  postinstall: ./linux/scripts/postinstall.sh
+  preremove: ./linux/scripts/preremove.sh
+  postremove: ./linux/scripts/postremove.sh

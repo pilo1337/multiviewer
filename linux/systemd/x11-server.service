@@ -1,0 +1,20 @@
+[Unit]
+Description=X11-Server für den Multiviewer (Kiosk-Betrieb)
+After=multi-user.target
+
+[Service]
+Type=simple
+# Benutzer: multiviewer-setup kiosk --user NAME legt bei Bedarf eine Ergänzung in
+# /etc/systemd/system/x11-server.service.d/ an
+User=videoplayer
+Environment=DISPLAY=:1
+Environment=MV_OUTPUT=HDMI-1 MV_MODE=1920x1080
+EnvironmentFile=-/etc/default/multiviewer
+ExecStart=/usr/bin/X :1 vt7 -s 0 -dpms -nocursor
+ExecStartPost=/bin/sleep 3
+ExecStartPost=/bin/sh -c 'DISPLAY=:1 xrandr --output "$${MV_OUTPUT}" --mode "$${MV_MODE}" 2>/dev/null || true'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

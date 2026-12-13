@@ -1,0 +1,237 @@
+#!/bin/bash
+# =============================================================================
+# multiviewer-setup - Betriebsart des Multiviewers unter Linux festlegen
+#
+#   sudo multiviewer-setup kiosk [--user NAME] [--port N] [--output HDMI-1] [--mode 1920x1080] [--start]
+#        Eigener X-Server als Dienst, Multiviewer startet beim Booten (Pi, Netboot, PCs ohne Desktop).
+#        Benutzer Standard: der bisherige, sonst videoplayer (wird angelegt, falls er fehlt).
+#   sudo multiviewer-setup kiosk --off
+#        Kiosk-Dienste deaktivieren und stoppen.
+#   multiviewer-setup desktop [--off]
+#        Als normaler Benutzer: Multiviewer beim Anmelden an der Desktop-Sitzung starten
+#        (bzw. --off: nicht mehr). Gestartet und beendet wird über das Anwendungsmenü.
+#   multiviewer-setup status
+#
+# --dry-run zeigt nur, was passieren würde. Mehrfacher Aufruf ist unschädlich.
+# =============================================================================
+set -Eeuo pipefail
+
+APP=/opt/rpi-video-player
+DEFAULTS=/etc/default/multiviewer
+UNITS=(x11-server.service video-player.service)
+DRY=0
+
+info()  { printf '\033[36m==>\033[0m %s\n' "$*"; }
+ok()    { printf '    \033[32m%s\033[0m\n' "$*"; }
+warn()  { printf '    \033[33m%s\033[0m\n' "$*"; }
+die()   { printf '\033[31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
+run()   { if (( DRY )); then echo "    [dry-run] $*"; else "$@"; fi; }
+have()  { command -v "$1" >/dev/null 2>&1; }
+systemd_running() { [[ -d /run/systemd/system ]]; }
+need_root() { (( EUID == 0 )) || die "Bitte mit sudo aufrufen: sudo multiviewer-setup $*"; }
+
+usage() { sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+# Wert in /etc/default/multiviewer setzen (Zeile ersetzen oder anhängen)
+set_default() {
+    local key=$1 val=$2
+    if (( DRY )); then echo "    [dry-run] $DEFAULTS: $key=$val"; return 0; fi
+    touch "$DEFAULTS"
+    if grep -q "^${key}=" "$DEFAULTS"; then
+        sed -i "s|^${key}=.*|${key}=${val}|" "$DEFAULTS"
+    else
+        echo "${key}=${val}" >> "$DEFAULTS"
+    fi
+}
+
+# Ergänzung (Drop-in) für eine Unit schreiben oder entfernen
+dropin() {
+    local unit=$1 name=$2 content=${3:-}
+    local dir=/etc/systemd/system/${unit}.d
+    if [[ -z $content ]]; then
+        [[ -e $dir/$name ]] && run rm -f "$dir/$name"
+        return 0
+    fi
+    if (( DRY )); then echo "    [dry-run] $dir/$name: ${content//$'\n'/ | }"; return 0; fi
+    mkdir -p "$dir"
+    printf '%s\n' "$content" > "$dir/$name"
+}
+
+# -----------------------------------------------------------------------------
+kiosk() {
+    # Standard: der bisher eingestellte Benutzer (z. B. aus einer übernommenen Installation), sonst videoplayer
+    local user port=""
+    user=$(sed -n 's/^User=//p' /etc/systemd/system/video-player.service.d/20-user.conf 2>/dev/null | tail -n 1) || true
+    user=${user:-videoplayer} output="" mode="" start=0 off=0
+    while (( $# )); do
+        case $1 in
+            --user)   user=$2; shift 2 ;;
+            --port)   port=$2; shift 2 ;;
+            --output) output=$2; shift 2 ;;
+            --mode)   mode=$2; shift 2 ;;
+            --start)  start=1; shift ;;
+            --off)    off=1; shift ;;
+            --dry-run) DRY=1; shift ;;
+            -h|--help) usage ;;
+            *) die "Unbekannte Option: $1" ;;
+        esac
+    done
+    need_root kiosk
+
+    if (( off )); then
+        info "Kiosk-Betrieb ausschalten"
+        run systemctl disable x11-server.service video-player.timer
+        systemd_running && run systemctl stop video-player.timer video-player.service x11-server.service || true
+        ok "Dienste deaktiviert. Presets und Videos in $APP bleiben erhalten."
+        return 0
+    fi
+
+    info "Benutzer $user"
+    if id "$user" >/dev/null 2>&1; then
+        ok "vorhanden"
+    else
+        run useradd -m -s /bin/bash -c "Video Player" "$user"
+        ok "angelegt"
+    fi
+    local groups=() g
+    for g in video render audio input tty; do getent group "$g" >/dev/null && groups+=("$g"); done
+    if (( ${#groups[@]} )); then
+        run usermod -a -G "$(IFS=,; echo "${groups[*]}")" "$user"
+        ok "Gruppen: ${groups[*]}"
+    fi
+
+    info "Datenordner $APP"
+    run install -d -o "$user" -g "$(id -gn "$user" 2>/dev/null || echo "$user")" \
+        "$APP/config" "$APP/data" "$APP/data/videos" "$APP/logs"
+    run chown -R "$user:" "$APP/config" "$APP/data" "$APP/logs"
+    ok "config/, data/, logs/ gehören $user"
+
+    info "X-Server"
+    if [[ -x /usr/lib/xorg/Xorg.wrap ]]; then
+        # Debian/Raspberry Pi OS: Wrapper erlaubt den Start durch einen normalen Benutzer
+        if (( DRY )); then
+            echo "    [dry-run] /etc/X11/Xwrapper.config: allowed_users=anybody"
+        elif [[ -f /etc/X11/Xwrapper.config ]] && grep -q '^allowed_users=' /etc/X11/Xwrapper.config; then
+            sed -i 's/^allowed_users=.*/allowed_users=anybody/' /etc/X11/Xwrapper.config
+        else
+            echo "allowed_users=anybody" >> /etc/X11/Xwrapper.config
+        fi
+        dropin x11-server.service 10-root.conf ""
+        ok "läuft als $user (Xwrapper: allowed_users=anybody)"
+    else
+        # Ohne Debian-Wrapper (z. B. Fedora) darf nur root einen X-Server ohne Anmeldesitzung starten
+        dropin x11-server.service 10-root.conf $'[Service]\nUser=root'
+        ok "läuft als root (kein Xorg-Wrapper vorhanden)"
+    fi
+    if [[ -r /proc/device-tree/model ]] && grep -qa "Raspberry Pi" /proc/device-tree/model; then
+        if [[ -e /etc/X11/xorg.conf.d/20-modesetting.conf ]]; then
+            ok "Raspberry Pi: 20-modesetting.conf vorhanden, unverändert"
+        elif (( DRY )); then
+            echo "    [dry-run] /etc/X11/xorg.conf.d/20-modesetting.conf anlegen"
+        else
+            mkdir -p /etc/X11/xorg.conf.d
+            cat > /etc/X11/xorg.conf.d/20-modesetting.conf <<'EOF'
+Section "Device"
+    Identifier "Card1"
+    Driver "modesetting"
+    Option "kmsdev" "/dev/dri/card1"
+    Option "ShadowFB" "false"
+EndSection
+EOF
+            ok "Raspberry Pi: 20-modesetting.conf angelegt"
+        fi
+    fi
+
+    info "Dienste"
+    local u content=""
+    [[ $user != videoplayer ]] && content=$'[Service]\nUser='"$user"
+    for u in "${UNITS[@]}"; do dropin "$u" 20-user.conf "$content"; done
+    [[ $user != videoplayer ]] && ok "Benutzer in den Diensten: $user"
+    [[ -n $port ]]   && set_default MV_PORT "$port"
+    [[ -n $output ]] && set_default MV_OUTPUT "$output"
+    [[ -n $mode ]]   && set_default MV_MODE "$mode"
+    systemd_running && run systemctl daemon-reload
+    run systemctl enable x11-server.service video-player.timer
+    ok "x11-server.service und video-player.timer aktiviert"
+    if [[ -n $(find /etc/xdg/autostart /home/*/.config/autostart -name multiviewer.desktop 2>/dev/null) ]]; then
+        warn "Es gibt zusätzlich einen Desktop-Autostart. Beides zugleich belegt denselben Port."
+    fi
+
+    if (( start )) && systemd_running; then
+        run systemctl restart x11-server.service
+        run systemctl restart video-player.service
+        ok "gestartet"
+    else
+        ok "startet beim nächsten Booten (sofort: sudo systemctl start x11-server video-player)"
+    fi
+    echo
+    echo "    Web-UI: http://$(hostname -I 2>/dev/null | awk '{print $1}'):$(. "$DEFAULTS" 2>/dev/null; echo "${MV_PORT:-5000}")"
+    echo "    Log:    $APP/logs/app.log"
+}
+
+# -----------------------------------------------------------------------------
+desktop() {
+    local off=0
+    while (( $# )); do
+        case $1 in
+            --off) off=1; shift ;;
+            --dry-run) DRY=1; shift ;;
+            -h|--help) usage ;;
+            *) die "Unbekannte Option: $1" ;;
+        esac
+    done
+    (( EUID != 0 )) || die "Bitte als der Benutzer aufrufen, an dessen Desktop der Multiviewer laufen soll (ohne sudo)."
+    local dir=${XDG_CONFIG_HOME:-$HOME/.config}/autostart
+    if (( off )); then
+        run rm -f "$dir/multiviewer.desktop"
+        ok "Autostart entfernt"
+        return 0
+    fi
+    info "Autostart in der Desktop-Sitzung von $(id -un)"
+    run mkdir -p "$dir"
+    if (( DRY )); then
+        echo "    [dry-run] $dir/multiviewer.desktop"
+    else
+        sed -e '/^Actions=/d' -e '/^\[Desktop Action/,$d' /usr/share/applications/multiviewer.desktop > "$dir/multiviewer.desktop"
+        echo "X-GNOME-Autostart-enabled=true" >> "$dir/multiviewer.desktop"
+    fi
+    ok "startet bei der nächsten Anmeldung"
+    if systemctl is-enabled --quiet x11-server.service 2>/dev/null; then
+        warn "Der Kiosk-Betrieb ist ebenfalls aktiv. Ausschalten: sudo multiviewer-setup kiosk --off"
+    fi
+    if [[ ${XDG_SESSION_TYPE:-} == wayland || -n ${WAYLAND_DISPLAY:-} ]]; then
+        warn "Wayland-Sitzung: Kacheln laufen als XWayland-Fenster. Falls sie nicht an der richtigen"
+        warn "Stelle erscheinen, bei der Anmeldung eine X11-Sitzung wählen."
+    fi
+    echo
+    echo "    Starten:  Anwendungsmenü → Multiviewer (oder: multiviewer)"
+    echo "    Beenden:  Anwendungsmenü → Multiviewer beenden (oder: multiviewer --quit)"
+    echo "    Daten:    ${XDG_DATA_HOME:-$HOME/.local/share}/multiviewer"
+}
+
+# -----------------------------------------------------------------------------
+status() {
+    sd() { local r; r=$(systemctl "$1" "$2" 2>/dev/null) || true; echo "${r:-?}"; }
+    echo "Version:  $(cat "$APP/version.txt" 2>/dev/null || echo unbekannt)"
+    echo "Kiosk:    x11-server.service $(sd is-enabled x11-server.service), video-player.timer $(sd is-enabled video-player.timer)," \
+         "Dienst $(sd is-active video-player.service)"
+    local u
+    u=$(systemctl show -p User --value video-player.service 2>/dev/null) || true
+    echo "          Benutzer ${u:-?}"
+    if (( EUID != 0 )); then
+        local a=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/multiviewer.desktop
+        echo "Desktop:  Autostart für $(id -un) $([[ -e $a ]] && echo an || echo aus)"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+cmd=${1:-}
+[[ -n $cmd ]] || usage 1
+shift
+case $cmd in
+    kiosk)   kiosk "$@" ;;
+    desktop) desktop "$@" ;;
+    status)  status ;;
+    -h|--help|help) usage ;;
+    *) usage 1 ;;
+esac

@@ -30,7 +30,16 @@ APP_DIR = os.path.dirname(os.path.abspath(sys.executable)) if FROZEN \
     else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES_DIR = getattr(sys, "_MEIPASS", APP_DIR)
 
-PLATFORM_DEFAULTS = {"vo": "gpu", "hwdec": "auto-safe"} if IS_WINDOWS else {}
+if IS_WINDOWS:
+    PLATFORM_DEFAULTS = {"vo": "gpu", "hwdec": "auto-safe"}
+elif os.environ.get("MV_DESKTOP") == "1":
+    # Linux desktop session (multiviewer-setup desktop): modern GPUs/compositors often lack Xv.
+    # Under Wayland the tiles run as XWayland windows, so xdotool can position them.
+    PLATFORM_DEFAULTS = {"vo": "gpu"}
+    if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
+        PLATFORM_DEFAULTS["extra_mpv_args"] = ["--gpu-context=x11egl"]
+else:
+    PLATFORM_DEFAULTS = {}
 
 
 # =============================================================================
@@ -265,19 +274,56 @@ def _user32():
 
 
 _instance_mutex = None
+_instance_lock = None
 
 
-def single_instance(name="multiviewer"):
-    """Windows: True if no other instance runs in this session (named mutex).
-    The handle is kept for the lifetime of the process. Linux: always True."""
-    global _instance_mutex
+def single_instance(pid_file, name="multiviewer"):
+    """True if no other instance runs. Windows: named mutex per session.
+    Linux: exclusive lock on pid_file (released automatically when the process ends),
+    the file holds the PID for quit_running(). Kept for the lifetime of the process."""
+    global _instance_mutex, _instance_lock
     if not IS_WINDOWS:
+        import fcntl
+        os.makedirs(os.path.dirname(pid_file), exist_ok=True)
+        f = open(pid_file, "a+")
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            return False
+        f.seek(0)
+        f.truncate()
+        f.write(str(os.getpid()))
+        f.flush()
+        _instance_lock = f
         return True
     import ctypes
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = ctypes.c_void_p
     _instance_mutex = kernel32.CreateMutexW(None, False, f"Local\\{name}")
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
+def quit_running(pid_file):
+    """Linux: ask the running instance to shut down (SIGTERM). Returns True if one was running."""
+    if IS_WINDOWS:
+        raise RuntimeError("Unter Windows über das Tray-Symbol beenden")
+    import fcntl
+    import signal
+    try:
+        f = open(pid_file)
+    except OSError:
+        return False
+    with f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return False          # lock is free: nothing running
+        except OSError:
+            pid = int(f.read().strip() or 0)
+    if pid > 0:
+        os.kill(pid, signal.SIGTERM)
+        return True
+    return False
 
 
 def enable_dpi_awareness():

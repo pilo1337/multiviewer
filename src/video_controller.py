@@ -454,9 +454,14 @@ if __name__ == "__main__":
     if "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
 
-    # Windows: already running (e.g. double-click on multiviewer.exe)? Just open the web UI.
+    pid_file = str(BASE_DIR / "logs" / "multiviewer.pid")
+    if "--quit" in sys.argv:
+        # Linux desktop: "Multiviewer beenden" in the application menu
+        sys.exit(0 if plat.quit_running(pid_file) else 1)
+
+    # Already running (double-click, application menu)? Just open the web UI.
     # Checked before anything else, so the running instance's tile windows are left alone.
-    if not plat.single_instance():
+    if not plat.single_instance(pid_file):
         import webbrowser
         webbrowser.open(f"http://localhost:{port}")
         sys.exit(0)

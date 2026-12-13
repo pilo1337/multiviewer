@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Multiviewer
+Comment=Multiviewer starten bzw. Web-UI öffnen
+Exec=multiviewer
+Icon=multiviewer
+Terminal=false
+Categories=AudioVideo;Video;
+StartupNotify=false
+Actions=quit;
+
+[Desktop Action quit]
+Name=Multiviewer beenden
+Exec=multiviewer --quit

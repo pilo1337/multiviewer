@@ -1,0 +1,18 @@
+[Unit]
+Description=Multiviewer (Kiosk-Betrieb)
+After=x11-server.service
+Requires=x11-server.service
+
+[Service]
+Type=simple
+User=videoplayer
+Environment=DISPLAY=:1
+EnvironmentFile=-/etc/default/multiviewer
+WorkingDirectory=/opt/rpi-video-player/src
+ExecStart=/usr/bin/python3 /opt/rpi-video-player/src/video_controller.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+StandardOutput=append:/opt/rpi-video-player/logs/app.log
+StandardError=append:/opt/rpi-video-player/logs/error.log
+# Kein [Install]: gestartet über video-player.timer, 10 s nach dem Booten

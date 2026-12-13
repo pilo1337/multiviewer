@@ -1,0 +1,204 @@
+# Linux-Pakete (.deb und .rpm, architekturunabhängig) mit nFPM, danach Installationstests in
+# Debian 13, Ubuntu 24.04 und Fedora. Bei einem Tag v* hängen die Pakete am Release
+# (versioniert und unter festem Namen für install.sh).
+name: Linux-Pakete
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'linux/**'
+      - 'install.sh'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v=${GITHUB_REF_NAME#v}; else v="0.0.0-git${GITHUB_SHA::7}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          mkdir -p build
+          echo "$v ($(date +%F))" > build/version.txt
+
+      - name: Symbol
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 -c "import sys; sys.path.insert(0, 'src'); import tray; tray.icon_image(256).save('build/multiviewer.png')"
+
+      - name: Prüfen (Skripte)
+        run: |
+          bash -n linux/multiviewer-setup install.sh
+          for f in linux/multiviewer linux/scripts/*.sh; do sh -n "$f"; done
+          shellcheck -S warning linux/multiviewer-setup linux/multiviewer linux/scripts/*.sh install.sh
+          python3 -m py_compile src/*.py
+
+      - name: Pakete bauen (nFPM)
+        env:
+          MV_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          mkdir -p dist
+          for p in deb rpm; do
+            docker run --rm -e MV_VERSION -v "$PWD:/work" -w /work goreleaser/nfpm:latest \
+              package --config linux/nfpm.yaml --packager "$p" --target dist/
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiviewer-linux-${{ steps.ver.outputs.version }}
+          path: dist/
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:trixie', 'ubuntu:24.04', 'fedora:latest']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: multiviewer-linux-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Frühere Installation durch install.sh nachstellen
+        shell: bash
+        run: |
+          command -v useradd >/dev/null || dnf install -y -q shadow-utils
+          # Units wie vom alten install.sh (venv, Benutzer pi), aktiviert -> das Paket muss sie übernehmen
+          useradd -m pi || true
+          mkdir -p /opt/rpi-video-player/venv/bin /opt/rpi-video-player/config /etc/systemd/system
+          echo '{"zones": [], "settings": {}}' > /opt/rpi-video-player/config/state.json
+          printf '[Service]\nUser=pi\nExecStart=/opt/rpi-video-player/venv/bin/python3 /opt/rpi-video-player/src/video_controller.py\n' \
+            > /etc/systemd/system/video-player.service
+          printf '[Service]\nUser=pi\nExecStart=/usr/bin/X :1\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/x11-server.service
+          printf '[Timer]\nOnBootSec=10s\n[Install]\nWantedBy=timers.target\n' > /etc/systemd/system/video-player.timer
+          mkdir -p /etc/systemd/system/multi-user.target.wants /etc/systemd/system/timers.target.wants
+          ln -sf /etc/systemd/system/x11-server.service /etc/systemd/system/multi-user.target.wants/
+          ln -sf /etc/systemd/system/video-player.timer /etc/systemd/system/timers.target.wants/
+
+      - name: Paket installieren
+        shell: bash
+        run: |
+          if command -v apt-get >/dev/null; then
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq curl systemd ./dist/*.deb
+          else
+            # mpv gibt es für Fedora nur über RPM Fusion
+            dnf install -y -q "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+            dnf install -y -q curl systemd findutils procps-ng ./dist/*.rpm
+          fi
+
+      - name: Übernahme prüfen
+        shell: bash
+        run: |
+          set -x
+          if grep -q venv /etc/systemd/system/video-player.service 2>/dev/null; then exit 1; fi
+          test ! -e /opt/rpi-video-player/venv
+          grep -q '^User=pi' /etc/systemd/system/video-player.service.d/20-user.conf
+          test "$(readlink -f /etc/systemd/system/multi-user.target.wants/x11-server.service)" = /usr/lib/systemd/system/x11-server.service
+          test -e /etc/systemd/system/timers.target.wants/video-player.timer
+          test -f /opt/rpi-video-player/config/state.json
+          test "$(stat -c %U /opt/rpi-video-player/config)" = pi
+          ls /var/backups/multiviewer/*/
+
+      - name: Desktop-Start, zweite Instanz, Beenden
+        shell: bash
+        run: |
+          set -x
+          export HOME=/root BROWSER=true
+          multiviewer --port 5055 > /tmp/mv.log 2>&1 &
+          for i in $(seq 30); do curl -sf localhost:5055/health && break; sleep 1; done
+          curl -sf localhost:5055/ | grep -q canvas
+          curl -sf localhost:5055/static/js/dashboard.js > /dev/null
+          curl -sf localhost:5055/api/platform
+          curl -sf -X POST localhost:5055/api/presets -H 'Content-Type: application/json' -d '{"name":"T"}'
+          test -f /root/.local/share/multiviewer/config/layouts.json
+          multiviewer --port 5055          # zweite Instanz: öffnet nur die Web-UI, Ende mit 0
+          curl -sf localhost:5055/health
+          multiviewer --quit
+          sleep 3
+          if curl -sf localhost:5055/health; then echo 'läuft noch'; exit 1; fi
+          cat /tmp/mv.log
+
+      - name: Kiosk einrichten
+        shell: bash
+        run: |
+          set -x
+          multiviewer-setup kiosk --dry-run
+          multiviewer-setup kiosk                      # ohne --user: übernommener Benutzer bleibt
+          grep -q '^User=pi' /etc/systemd/system/video-player.service.d/20-user.conf
+          if id videoplayer 2>/dev/null; then echo 'videoplayer unnötig angelegt'; exit 1; fi
+          multiviewer-setup kiosk --user videoplayer --port 5001 --output DP-1
+          id videoplayer
+          test ! -e /etc/systemd/system/video-player.service.d/20-user.conf
+          grep -q '^MV_PORT=5001' /etc/default/multiviewer
+          grep -q '^MV_OUTPUT=DP-1' /etc/default/multiviewer
+          test "$(stat -c %U /opt/rpi-video-player/logs)" = videoplayer
+          test -e /etc/systemd/system/timers.target.wants/video-player.timer
+          if [ -x /usr/lib/xorg/Xorg.wrap ]; then grep -q allowed_users=anybody /etc/X11/Xwrapper.config; else grep -q User=root /etc/systemd/system/x11-server.service.d/10-root.conf; fi
+          systemd-analyze verify /usr/lib/systemd/system/video-player.service /usr/lib/systemd/system/x11-server.service /usr/lib/systemd/system/video-player.timer || true
+          multiviewer-setup kiosk --off
+          test ! -e /etc/systemd/system/timers.target.wants/video-player.timer
+
+      - name: Update und Entfernen
+        shell: bash
+        run: |
+          set -x
+          if command -v apt-get >/dev/null; then
+            apt-get install -y -qq --reinstall ./dist/*.deb
+            grep -q '^MV_PORT=5001' /etc/default/multiviewer   # Einstellungen bleiben beim Update
+            apt-get remove -y -qq multiviewer
+          else
+            dnf reinstall -y -q ./dist/*.rpm
+            grep -q '^MV_PORT=5001' /etc/default/multiviewer
+            dnf remove -y -q multiviewer
+          fi
+          test ! -e /usr/bin/multiviewer
+          test -f /opt/rpi-video-player/config/state.json   # Daten bleiben stehen
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: multiviewer-linux-${{ needs.build.outputs.version }}
+          path: dist
+      - name: An das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          # feste Namen für install.sh (releases/latest/download/...)
+          cp multiviewer_*_all.deb multiviewer_all.deb
+          cp multiviewer-*.noarch.rpm multiviewer.noarch.rpm
+          files=(*.deb *.rpm)
+          # Das Release legt evtl. gerade der Windows-Build oder der Browser an
+          for i in 1 2 3 4 5; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber && exit 0
+            else
+              gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "$GITHUB_REF_NAME" --generate-notes && exit 0
+            fi
+            sleep 10
+          done
+          exit 1

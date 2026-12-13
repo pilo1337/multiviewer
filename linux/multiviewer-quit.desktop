@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Multiviewer beenden
+Comment=Laufenden Multiviewer beenden und alle Kachel-Fenster schließen
+Exec=multiviewer --quit
+Icon=multiviewer
+Terminal=false
+Categories=AudioVideo;Video;
+StartupNotify=false

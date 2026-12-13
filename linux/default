@@ -1,0 +1,10 @@
+# Multiviewer im Kiosk-Betrieb (x11-server.service, video-player.service).
+# Änderungen bleiben bei Paket-Updates erhalten. Danach: systemctl restart x11-server video-player
+
+# Port der Web-UI und API (Wallcontrol erwartet 5000)
+MV_PORT=5000
+
+# Bildschirmausgang und Auflösung, die nach dem Start des X-Servers gesetzt werden
+# (Ausgänge anzeigen: DISPLAY=:1 xrandr)
+MV_OUTPUT=HDMI-1
+MV_MODE=1920x1080

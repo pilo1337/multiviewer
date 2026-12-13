@@ -120,11 +120,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = "multiviewer-windows-$env:VERSION.zip"
-          # Release schon vorhanden (z. B. im Browser über "Draft a new release" angelegt)? Dann nur die ZIP anhängen.
-          gh release view $env:GITHUB_REF_NAME 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:GITHUB_REF_NAME $zip --clobber
-          } else {
-            gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --generate-notes
+          # Das Release legt evtl. gerade der Linux-Build oder jemand im Browser an: mehrfach versuchen
+          for ($i = 0; $i -lt 5; $i++) {
+            gh release view $env:GITHUB_REF_NAME 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME $zip --clobber }
+            else { gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --generate-notes }
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep 10
           }
-          if ($LASTEXITCODE -ne 0) { throw "Release-Upload fehlgeschlagen" }
+          throw "Release-Upload fehlgeschlagen"
