@@ -76,10 +76,22 @@ jobs:
           name: multiviewer-linux-${{ needs.build.outputs.version }}
           path: dist
 
+      - name: Grundsystem (systemd usw., wie auf einem echten Rechner schon vorhanden)
+        shell: bash
+        run: |
+          if command -v apt-get >/dev/null; then
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq curl systemd
+          else
+            # mpv gibt es für Fedora nur über RPM Fusion
+            dnf install -y -q "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+            dnf install -y -q curl systemd findutils procps-ng shadow-utils
+          fi
+
       - name: Frühere Installation durch install.sh nachstellen
         shell: bash
         run: |
-          command -v useradd >/dev/null || dnf install -y -q shadow-utils
           # Units wie vom alten install.sh (venv, Benutzer pi), aktiviert -> das Paket muss sie übernehmen
           useradd -m pi || true
           mkdir -p /opt/rpi-video-player/venv/bin /opt/rpi-video-player/config /etc/systemd/system
@@ -95,16 +107,9 @@ jobs:
       - name: Paket installieren
         shell: bash
         run: |
-          # systemd vorab wie auf einem echten System (sonst laufen die Paketskripte ohne systemctl)
           if command -v apt-get >/dev/null; then
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq
-            apt-get install -y -qq curl systemd
-            apt-get install -y -qq ./dist/*.deb
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./dist/*.deb
           else
-            # mpv gibt es für Fedora nur über RPM Fusion
-            dnf install -y -q "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
-            dnf install -y -q curl systemd findutils procps-ng
             dnf install -y -q ./dist/*.rpm
           fi
 
