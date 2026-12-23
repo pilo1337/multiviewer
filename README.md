@@ -197,7 +197,7 @@ Der Multiviewer läuft auch auf dem Pi 4. Unterschiede zum Pi 5:
   ```bash
   curl -X POST http://<pi>:5000/api/settings -H 'Content-Type: application/json' -d '{"hwdec":"v4l2m2m-copy"}'
   ```
-- Startet X nicht: mit `ls /dev/dri/` prüfen, ob `card0` statt `card1` existiert, und `/etc/X11/xorg.conf.d/20-modesetting.conf` anpassen. Den HDMI-Ausgangsnamen für `xrandr` im `x11-server.service` mit `DISPLAY=:1 xrandr` prüfen.
+- Startet X nicht („no screens found“): `/etc/X11/xorg.conf.d/20-modesetting.conf` darf kein `kmsdev` enthalten. Die Nummer der Anzeige unter `/dev/dri/` (`card0` oder `card1`) wechselt je nach Start. Seit 1.2.1 entfernt `multiviewer-setup kiosk` ein altes `kmsdev "/dev/dri/card1"`. Den HDMI-Ausgangsnamen für `xrandr` im `x11-server.service` mit `DISPLAY=:1 xrandr` prüfen.
 - RAM: ca. 100–150 MB pro Kachel.
 
 Die Pi-4-Angaben sind Schätzwerte und nicht auf echter Hardware gemessen.

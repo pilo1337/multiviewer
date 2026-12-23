@@ -138,21 +138,31 @@ kiosk() {
         ok "läuft als root (kein Xorg-Wrapper vorhanden)"
     fi
     if [[ -r /proc/device-tree/model ]] && grep -qa "Raspberry Pi" /proc/device-tree/model; then
-        if [[ -e /etc/X11/xorg.conf.d/20-modesetting.conf ]]; then
+        # Ohne "kmsdev": Die Nummer von vc4 (Anzeige) und v3d (3D, ohne Ausgang) unter
+        # /dev/dri hängt davon ab, welcher Treiber beim Start zuerst fertig ist. Ein festes
+        # card1 trifft dann manchmal v3d, und X endet mit "no screens found". Ohne die
+        # Option nimmt X das Gerät mit Anzeige von selbst.
+        local mconf=/etc/X11/xorg.conf.d/20-modesetting.conf
+        if [[ -e $mconf ]] && ! grep -q '"kmsdev" "/dev/dri/card1"' "$mconf"; then
             ok "Raspberry Pi: 20-modesetting.conf vorhanden, unverändert"
         elif (( DRY )); then
-            echo "    [dry-run] /etc/X11/xorg.conf.d/20-modesetting.conf anlegen"
+            echo "    [dry-run] $mconf schreiben (ohne kmsdev)"
         else
             mkdir -p /etc/X11/xorg.conf.d
-            cat > /etc/X11/xorg.conf.d/20-modesetting.conf <<'EOF'
+            local alt=0
+            if [[ -e $mconf ]]; then cp -p "$mconf" "$mconf.vorher"; alt=1; fi
+            cat > "$mconf" <<'EOF'
 Section "Device"
     Identifier "Card1"
     Driver "modesetting"
-    Option "kmsdev" "/dev/dri/card1"
     Option "ShadowFB" "false"
 EndSection
 EOF
-            ok "Raspberry Pi: 20-modesetting.conf angelegt"
+            if (( alt )); then
+                ok "Raspberry Pi: 20-modesetting.conf ohne festes card1 (alte Fassung: $mconf.vorher)"
+            else
+                ok "Raspberry Pi: 20-modesetting.conf angelegt"
+            fi
         fi
     fi
 
