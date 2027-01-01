@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 
 import platform_support as plat
 
@@ -52,6 +53,9 @@ class Cec:
         self._settings = get_settings
         self._lock = threading.Lock()
         self._configured = set()
+        self._last_device = None    # device that last had a screen with a valid address
+        self._pending = None        # background "switch to this player" after power on
+        self.last_message = None    # result of the last background action (shown in status)
 
     # -- discovery --------------------------------------------------------------
     @staticmethod
@@ -74,7 +78,12 @@ class Cec:
         for d in devs:
             pa = parse_physical_address(self._info(d))
             if pa and pa != "f.f.f.f":
+                self._last_device = d
                 return d
+        # Screen in standby often drops hotplug, then no device has a valid address:
+        # stay with the one that last had a screen (Pi 4 with the monitor on HDMI 2 = cec1)
+        if self._last_device in devs:
+            return self._last_device
         return devs[0] if devs else None
 
     def unavailable_reason(self):
@@ -140,18 +149,43 @@ class Cec:
                 res["power"] = parse_power(self._run(dev, ["--to", TV, "--give-device-power-status"], check=False))
             except CecError as e:
                 res["error"] = str(e)
+        if self.last_message:
+            res["message"] = self.last_message
         return res
 
     def power(self, on):
+        self.last_message = None
         with self._lock:
             dev = self._dev()
-            if on:
-                self._run(dev, ["--to", TV, "--image-view-on"])
-                if self._settings().get("cec_switch_input", True):
-                    self._active_source(dev)
-            else:
+            if not on:
                 self._run(dev, ["--to", TV, "--standby"])
-        return {"ok": True, "power": "on" if on else "standby"}
+                return {"ok": True, "power": "standby"}
+            # Image View On works without a valid own address (sent as unregistered device)
+            self._run(dev, ["--to", TV, "--image-view-on"])
+        switching = bool(self._settings().get("cec_switch_input", True))
+        if switching:
+            # The screen raises hotplug only a few seconds after waking up; until then this player
+            # has no valid address and cannot announce itself. Wait for it in the background.
+            self._pending = threading.Thread(target=self._switch_when_ready, args=(dev,), daemon=True)
+            self._pending.start()
+        return {"ok": True, "power": "on", "switching_to_self": switching}
+
+    def _switch_when_ready(self, dev, timeout=20.0):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            time.sleep(1.5)
+            with self._lock:
+                pa = parse_physical_address(self._run(dev, [], check=False, configure=False))
+                if pa and pa != "f.f.f.f":
+                    try:
+                        self._configured.discard(dev)      # address changed: register again
+                        self._active_source(dev)
+                        self.last_message = None
+                    except CecError as e:
+                        self.last_message = f"switch to this player failed: {e}"
+                    return
+        self.last_message = ("screen is on, but this player got no valid HDMI address within "
+                             f"{int(timeout)} s (hotplug), so it could not switch the input")
 
     def select_input(self, inp):
         """inp: "self" (this player) or 1..4 (HDMI input of the screen, as physical address N.0.0.0)."""
@@ -163,11 +197,17 @@ class Cec:
             if inp == "self":
                 self._active_source(dev)
             else:
-                self._run(dev, ["--to", BROADCAST, "--set-stream-path", f"phys-addr={inp}.0.0.0"])
+                pa = f"{inp}.0.0.0"
+                # Most screens follow an Active Source announcement for that input; some only
+                # react to Set Stream Path. Send both.
+                self._run(dev, ["--to", BROADCAST, "--active-source", f"phys-addr={pa}"])
+                self._run(dev, ["--to", BROADCAST, "--set-stream-path", f"phys-addr={pa}"], check=False)
+        self.last_message = None
         return {"ok": True, "input": inp}
 
     def _active_source(self, dev):
         pa = parse_physical_address(self._run(dev, []))
         if not pa or pa == "f.f.f.f":
-            raise CecError("no valid physical address (screen not connected or hotplug signal missing)")
+            raise CecError("this player has no valid HDMI address (f.f.f.f): the screen sends no hotplug "
+                           "signal, e.g. in standby or CEC/HDMI link switched off")
         self._run(dev, ["--to", BROADCAST, "--active-source", f"phys-addr={pa}"])

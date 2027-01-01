@@ -257,11 +257,15 @@ async function loadCec(first = true) {
     $('cec-section').style.display = '';
     $('cec-controls').style.display = '';
     $('cec-status').textContent = `Screen: ${CEC_POWER[st.power] || st.power || '?'} · ${st.device}` +
-        (st.physical_address ? ` (${st.physical_address})` : '') + (st.error ? ` · ⚠ ${st.error}` : '');
+        (st.physical_address ? ` (${st.physical_address})` : '') + (st.error ? ` · ⚠ ${st.error}` : '') +
+        (st.message ? ` · ⚠ ${st.message}` : '');
     $('cec-switch-on').checked = st.switch_input_on_power;
     if (!first) return;
     const act = (fn) => run(async () => { await fn(); setTimeout(() => loadCec(false), 1500); }, false);
-    $('cec-on').onclick = () => act(() => apiClient.post('/api/display/power', { on: true }));
+    $('cec-on').onclick = () => act(async () => {
+        await apiClient.post('/api/display/power', { on: true });
+        setTimeout(() => loadCec(false), 12000);        // switching to this player happens in the background
+    });
     $('cec-off').onclick = () => act(() => apiClient.post('/api/display/power', { on: false }));
     $('cec-switch').onclick = () => act(() => apiClient.post('/api/display/input', { input: $('cec-input').value }));
     $('cec-refresh').onclick = () => loadCec(false);
