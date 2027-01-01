@@ -19,6 +19,7 @@ mit eigener Quelle und eigenem Watchdog.
 - **Layout-Presets** speichern Geometrie, Quellen, Namen und Audio. Beim Umschalten werden laufende Feeds mit derselben Quelle **weiterverwendet** (kein Schwarzbild beim Layoutwechsel).
 - **Boot-Verhalten**: Das als ⭐ markierte Preset wird beim Start geladen; ohne Default-Preset wird der letzte Zustand wiederhergestellt.
 - **Low latency** (für Live-Streams) und **Low CPU** (Loopfilter überspringen, Frames droppen) pro Kachel
+- **Bildschirm per HDMI-CEC** (Linux, z. B. Raspberry Pi): ein, Standby, Eingang wählen, Status – in der Web-UI und per API
 - **Pakete** für Linux (`.deb`, `.rpm`, Kiosk- oder Desktop-Betrieb) und Windows (ZIP mit `multiviewer.exe`, ohne Python-Installation), gebaut von GitHub Actions
 - **Nur eine Instanz**: Ein weiterer Start öffnet die Web-UI. Beenden unter Windows über das Tray-Symbol, unter Linux über das Anwendungsmenü bzw. `multiviewer --quit`
 
@@ -271,6 +272,12 @@ cat /opt/rpi-video-player/config/state.json        # aktueller Zustand
 ```
 
 - **Kachel bleibt schwarz:** Quelle prüfen mit `DISPLAY=:1 mpv <url>`. Bei RTSP Benutzer/Passwort in der URL kontrollieren.
+- **HDMI-CEC reagiert nicht:** Am Bildschirm muss CEC eingeschaltet sein (heißt je nach Hersteller z. B. *Anynet+*,
+  *VIERA Link*, *Bravia Sync*, *SimpLink*). Status „no reply“ heißt: Niemand antwortet an der Adresse des Bildschirms.
+  Prüfen mit `cec-ctl -d /dev/cec0 --playback` und `cec-ctl -d /dev/cec0 --to 0 --give-device-power-status`
+  (Pi 4: `cec0` = HDMI 1, `cec1` = HDMI 2). Der Benutzer braucht die Gruppe `video` (Kiosk: eingerichtet).
+  Lässt sich der Bildschirm nach Standby nicht mehr einschalten, nimmt er vermutlich das Hotplug-Signal weg; dann hilft
+  auf dem Pi ein fest gesetzter Ausgang in der Kernel-Befehlszeile, z. B. `video=HDMI-A-1:1920x1080@60D`.
 - **Verschieben startet den Feed neu:** `xdotool` fehlt (`sudo apt install xdotool`).
 - **Desktop: Start ohne Reaktion:** Läuft schon eine Instanz, öffnet ein weiterer Start nur die Web-UI. Log: `~/.local/share/multiviewer/logs/app.log`.
 - **Kacheln überlagern sich falsch:** Mit „⬆ Front“ / „⬇ Back“ die Stapelreihenfolge ändern (wichtig für Bild-in-Bild).
@@ -287,6 +294,7 @@ Installiert (Linux):
 │   ├── zone_player.py            # ein mpv-Prozess pro Kachel (IPC, Overlay, xdotool)
 │   ├── layout_manager.py         # Layout-Presets
 │   ├── platform_support.py       # Unterschiede Linux/Windows (IPC, Fenster, Monitore, Einzelinstanz)
+│   ├── cec.py                    # Bildschirm per HDMI-CEC (cec-ctl)
 │   └── tray.py                   # Tray-Symbol (nur Windows)
 ├── web/                          # Dashboard
 ├── version.txt

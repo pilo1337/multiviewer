@@ -519,9 +519,11 @@ body {
 .grid-builder .input-number { width: 64px; padding: 6px 8px; }
 .seg { display: flex; gap: 4px; }
 .seg .btn { flex: 1; padding: 8px 4px; }
-.seg .btn[data-v="program"].active { background: var(--danger); }
-.seg .btn[data-v="preview"].active { background: #16a34a; }
-.seg .btn[data-v="standby"].active { background: var(--warning); color: #000; }
+.cec-input-row { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.cec-input-row label { flex-basis: 100%; }
+.cec-input-row { flex-wrap: wrap; }
+.cec-input-row select { flex: 1; }
+#cec-section h3 .btn-icon { float: right; }
 .error-text { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
 
 .zone-table { width: 100%; border-collapse: collapse; font-size: 13px; }

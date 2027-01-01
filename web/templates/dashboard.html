@@ -150,6 +150,29 @@
                 </div>
             </div>
 
+            <div class="section" id="cec-section" style="display:none;">
+                <h3>Screen (HDMI-CEC) <button id="cec-refresh" class="btn btn-icon btn-sm" title="Refresh status">↻</button></h3>
+                <p class="muted" id="cec-status">…</p>
+                <div id="cec-controls">
+                    <div class="seg">
+                        <button id="cec-on" class="btn btn-success">⏻ On</button>
+                        <button id="cec-off" class="btn btn-danger">⏻ Standby</button>
+                    </div>
+                    <div class="control-group cec-input-row">
+                        <label>Input</label>
+                        <select id="cec-input" class="video-select">
+                            <option value="self">This player</option>
+                            <option value="1">HDMI 1</option>
+                            <option value="2">HDMI 2</option>
+                            <option value="3">HDMI 3</option>
+                            <option value="4">HDMI 4</option>
+                        </select>
+                        <button id="cec-switch" class="btn btn-secondary">Switch</button>
+                    </div>
+                    <label class="checkbox-label"><input type="checkbox" id="cec-switch-on"> "On" also switches the screen to this player</label>
+                </div>
+            </div>
+
             <div class="section">
                 <h3>Performance</h3>
                 <div class="control-group">

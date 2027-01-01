@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     canvas.onChange = (z) => fillGeometry(z.geometry);
     canvas.onCommit = (z) => run(() => apiClient.updateZone(z.id, { geometry: z.geometry }), false);
     bindUI();
-    await Promise.all([loadTemplates(), loadFiles(), loadPresets(), loadTestSources(), loadMonitors()]);
+    await Promise.all([loadTemplates(), loadFiles(), loadPresets(), loadTestSources(), loadMonitors(), loadCec()]);
     await refresh();
     setInterval(refresh, 1000);
 });
@@ -236,6 +236,36 @@ function fillEditor(z, force) {
         setVal(['z-x', 'z-y', 'z-w', 'z-h'][i], z.geometry[k], force));
     $('z-pause').textContent = z.status === 'paused' ? '▶ Resume' : '⏸';
     $('z-error').textContent = z.status === 'error' && z.error ? `⚠ ${z.error}` : '';
+}
+
+// ------------------------------------------------------------------ screen via HDMI-CEC (Linux)
+// Status is read on load and after each action only: every query is traffic on the CEC bus.
+const CEC_POWER = { on: 'on', standby: 'standby', 'turning-on': 'turning on…', 'turning-off': 'turning off…',
+    'no-reply': 'no reply (CEC off on the screen?)', unknown: 'unknown' };
+
+async function loadCec(first = true) {
+    let st;
+    try { st = await apiClient.get('/api/display'); } catch { return; }
+    if (!st.available) {
+        if (first && !/Windows/.test(st.reason || '')) {          // Linux without CEC: show why
+            $('cec-section').style.display = '';
+            $('cec-controls').style.display = 'none';
+            $('cec-status').textContent = st.reason;
+        }
+        return;
+    }
+    $('cec-section').style.display = '';
+    $('cec-controls').style.display = '';
+    $('cec-status').textContent = `Screen: ${CEC_POWER[st.power] || st.power || '?'} · ${st.device}` +
+        (st.physical_address ? ` (${st.physical_address})` : '') + (st.error ? ` · ⚠ ${st.error}` : '');
+    $('cec-switch-on').checked = st.switch_input_on_power;
+    if (!first) return;
+    const act = (fn) => run(async () => { await fn(); setTimeout(() => loadCec(false), 1500); }, false);
+    $('cec-on').onclick = () => act(() => apiClient.post('/api/display/power', { on: true }));
+    $('cec-off').onclick = () => act(() => apiClient.post('/api/display/power', { on: false }));
+    $('cec-switch').onclick = () => act(() => apiClient.post('/api/display/input', { input: $('cec-input').value }));
+    $('cec-refresh').onclick = () => loadCec(false);
+    $('cec-switch-on').onchange = (e) => run(() => apiClient.post('/api/settings', { cec_switch_input: e.target.checked }), false);
 }
 
 // ------------------------------------------------------------------ monitors (Windows)

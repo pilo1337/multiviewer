@@ -138,6 +138,10 @@ jobs:
           curl -sf localhost:5055/api/platform
           curl -sf -X POST localhost:5055/api/presets -H 'Content-Type: application/json' -d '{"name":"T"}'
           test -f /root/.local/share/multiviewer/config/layouts.json
+          # HDMI-CEC: cec-ctl aus v4l-utils ist da, im Container gibt es aber kein /dev/cec*
+          command -v cec-ctl
+          curl -sf localhost:5055/api/display | tee /dev/stderr | grep -q '"available":false'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:5055/api/display/power -H 'Content-Type: application/json' -d '{"on":true}')" = 503
           multiviewer --port 5055          # zweite Instanz: öffnet nur die Web-UI, Ende mit 0
           curl -sf localhost:5055/health
           multiviewer --quit

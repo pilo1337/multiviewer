@@ -31,6 +31,8 @@ DEFAULT_SETTINGS = {
     "monitor": 0,               # Windows: which monitor the multiviewer runs on (index)
     "mpv_path": "",             # optional explicit path to mpv / mpv.exe
     "extra_mpv_args": [],
+    "cec_device": "",           # HDMI-CEC device, e.g. /dev/cec1; empty = the one with a screen attached
+    "cec_switch_input": True,   # "screen on" also switches the screen to this player
 }
 
 DEFAULT_SETTINGS.update(plat.PLATFORM_DEFAULTS)

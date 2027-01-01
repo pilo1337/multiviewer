@@ -13,6 +13,7 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
+import cec
 import platform_support as plat
 from layout_manager import LayoutManager
 from multiviewer import TEMPLATES, Multiviewer
@@ -33,6 +34,7 @@ app = Flask(__name__, template_folder=str(Path(plat.RES_DIR) / "web" / "template
 app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_SIZE
 
 mv = Multiviewer(base_dir=BASE_DIR)
+screen = cec.Cec(lambda: mv.settings)
 layouts = LayoutManager(BASE_DIR / "config" / "layouts.json")
 
 
@@ -55,6 +57,8 @@ def api(fn):
             return jsonify({"error": str(e)}), 404
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
+        except cec.CecError as e:
+            return jsonify({"error": str(e)}), 503
         except Exception as e:  # noqa: BLE001
             return jsonify({"error": str(e)}), 500
     wrapper.__name__ = fn.__name__
@@ -102,6 +106,35 @@ def api_resolution():
             raise ValueError("Width and height required")
         mv.update_settings({"display_width": int(d["width"]), "display_height": int(d["height"])})
     return jsonify({"width": mv.settings["display_width"], "height": mv.settings["display_height"]})
+
+
+# -- Screen via HDMI-CEC (Linux) ------------------------------------------------
+
+@app.route("/api/display", methods=["GET"])
+@api
+def api_display():
+    """CEC status: available, device, physical address, power (on|standby|turning-on|turning-off|no-reply|unknown)."""
+    return jsonify(screen.status())
+
+
+@app.route("/api/display/power", methods=["POST"])
+@api
+def api_display_power():
+    """{"on": true|false} -> screen on (and switch to this player, setting cec_switch_input) or standby."""
+    d = body()
+    on = d.get("on")
+    if on is None and "power" in d:
+        on = str(d["power"]).lower() in ("on", "1", "true")
+    if on is None:
+        raise ValueError('"on": true|false required')
+    return jsonify(screen.power(bool(on)))
+
+
+@app.route("/api/display/input", methods=["POST"])
+@api
+def api_display_input():
+    """{"input": "self"} -> this player; {"input": 1..4} -> HDMI input N of the screen."""
+    return jsonify(screen.select_input(body().get("input", "self")))
 
 
 @app.route("/api/platform", methods=["GET"])

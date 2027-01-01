@@ -32,6 +32,7 @@ overrides:
       - mpv
       - xdotool
       - x11-xserver-utils
+      - v4l-utils
     recommends:
       - xserver-xorg
       - xserver-xorg-legacy
@@ -45,6 +46,7 @@ overrides:
       - mpv
       - xdotool
       - /usr/bin/xrandr
+      - v4l-utils
     recommends:
       - xorg-x11-server-Xorg
 

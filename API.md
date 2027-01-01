@@ -33,6 +33,20 @@ Errors return `{"error": "..."}` with status 400/404/500.
 | POST | `/api/monitor` | `{"index": 1}` | Windows: run on this monitor and adopt its resolution |
 | GET | `/api/test-sources` | – | built-in test sources |
 
+## Screen (HDMI-CEC, Linux)
+
+Switches the screen attached via HDMI. Needs `cec-ctl` (v4l-utils) and a CEC device (`/dev/cecN`: Raspberry Pi 4/5 built in,
+PCs only with a USB-CEC adapter). Not available on Windows.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/display` | – | `{"available", "reason", "device", "devices", "physical_address", "power", "switch_input_on_power"}`; `power`: `on \| standby \| turning-on \| turning-off \| no-reply \| unknown` |
+| POST | `/api/display/power` | `{"on": true}` / `{"on": false}` | on: Image View On, then (setting `cec_switch_input`) switch the screen to this player; off: Standby |
+| POST | `/api/display/input` | `{"input": "self"}` / `{"input": 2}` | `self` = this player (Active Source), `1..4` = HDMI input of the screen (Set Stream Path `N.0.0.0`) |
+
+Errors: `503` if CEC is not available or `cec-ctl` fails, `400` for invalid input.
+Settings: `cec_device` (empty = the device with a screen attached), `cec_switch_input` (default `true`).
+
 ## Zones
 
 | Method | Path | Body |
