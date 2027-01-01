@@ -133,7 +133,7 @@ def api_display_power():
 @app.route("/api/display/input", methods=["POST"])
 @api
 def api_display_input():
-    """{"input": "self"} -> this player; {"input": 1..4} -> HDMI input N of the screen."""
+    """{"input": "self"} -> this player; {"input": 1..3} -> HDMI input N of the screen."""
     return jsonify(screen.select_input(body().get("input", "self")))
 
 

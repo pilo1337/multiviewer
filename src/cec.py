@@ -20,7 +20,7 @@ import platform_support as plat
 TV = "0"            # logical address of the TV
 BROADCAST = "15"
 OSD_NAME = "Multiviewer"
-INPUTS = ("self", "1", "2", "3", "4")
+INPUTS = ("self", "1", "2", "3")
 
 _PA_RE = re.compile(r"Physical Address\s*:\s*([0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F])")
 _LA_RE = re.compile(r"Logical Address(?:es)?\s*:\s*(\d+)")
@@ -188,10 +188,10 @@ class Cec:
                              f"{int(timeout)} s (hotplug), so it could not switch the input")
 
     def select_input(self, inp):
-        """inp: "self" (this player) or 1..4 (HDMI input of the screen, as physical address N.0.0.0)."""
+        """inp: "self" (this player) or 1..3 (HDMI input of the screen, as physical address N.0.0.0)."""
         inp = str(inp).strip().lower()
         if inp not in INPUTS:
-            raise ValueError('input must be "self" or 1..4')
+            raise ValueError('input must be "self" or 1..3')
         with self._lock:
             dev = self._dev()
             if inp == "self":
