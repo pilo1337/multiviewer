@@ -40,7 +40,7 @@ PCs only with a USB-CEC adapter). Not available on Windows.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| GET | `/api/display` | – | `{"available", "reason", "device", "devices", "physical_address", "power", "switch_input_on_power"}`; `power`: `on \| standby \| turning-on \| turning-off \| no-reply \| unknown` |
+| GET | `/api/display` | `?quick=1`: only `available`, `reason`, `device` (no CEC traffic) | `{"available", "reason", "device", "devices", "physical_address", "power", "switch_input_on_power"}`; `power`: `on \| standby \| turning-on \| turning-off \| no-reply \| unknown` |
 | POST | `/api/display/power` | `{"on": true}` / `{"on": false}` | on: Image View On, then (setting `cec_switch_input`) switch the screen to this player; off: Standby |
 | POST | `/api/display/input` | `{"input": "self"}` / `{"input": 2}` | `self` = this player (Active Source), `1..3` = HDMI input of the screen (Set Stream Path `N.0.0.0`) |
 

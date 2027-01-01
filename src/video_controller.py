@@ -113,8 +113,9 @@ def api_resolution():
 @app.route("/api/display", methods=["GET"])
 @api
 def api_display():
-    """CEC status: available, device, physical address, power (on|standby|turning-on|turning-off|no-reply|unknown)."""
-    return jsonify(screen.status())
+    """CEC status: available, device, physical address, power (on|standby|turning-on|turning-off|no-reply|unknown).
+    ?quick=1: only available/reason/device, without asking the screen (cheap, e.g. for capability checks)."""
+    return jsonify(screen.status(quick=request.args.get("quick") in ("1", "true")))
 
 
 @app.route("/api/display/power", methods=["POST"])

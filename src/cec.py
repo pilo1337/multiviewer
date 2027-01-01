@@ -132,7 +132,8 @@ class Cec:
         return dev
 
     # -- public API -------------------------------------------------------------
-    def status(self):
+    def status(self, quick=False):
+        """quick: only whether CEC is usable and which device (no traffic on the CEC bus)."""
         reason = self.unavailable_reason()
         res = {"available": reason is None, "reason": reason, "devices": [] if reason else self.devices(),
                "device": None, "physical_address": None, "power": None,
@@ -142,7 +143,7 @@ class Cec:
         with self._lock:
             dev = self.device()
             res["device"] = dev
-            if not dev:
+            if not dev or quick:
                 return res
             try:
                 res["physical_address"] = parse_physical_address(self._run(dev, [], configure=True))
